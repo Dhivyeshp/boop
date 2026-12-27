@@ -3,7 +3,9 @@
 A macOS app that turns the MacBook notch into something useful. Hover over it and it opens.
 
 - **Now playing**: Apple Music and Spotify, with artwork, controls and a progress bar you can drag
-- **Live activities** beside the camera: music, volume changes, and a flash when you plug in
+- **Live activities** beside the camera: music, volume changes, wireless headphones connecting, and a flash when you plug in
+- **Volume and brightness in the notch** instead of the macOS pop-ups (turn on in the menu). Hold Option and Shift for smaller steps
+- **Next event** from your calendar in the open notch (turn on in the menu)
 - Works on Macs without a notch too: push the pointer against the top center of the screen
 
 ## Run it
@@ -20,7 +22,8 @@ without it you still see the song title, but not the artwork or controls.
 ## Privacy
 
 The only network request is for Spotify's cover image, from the address Spotify gives.
-Nothing is stored on disk.
+Your calendar is only read on this Mac.
+Only your menu choices are stored on disk.
 
 ## Layout
 
@@ -29,6 +32,8 @@ Nothing is stored on disk.
 
 ## Known limits
 
-- Volume shows in the notch *as well as* in the macOS pop-up. Replacing the pop-up needs Accessibility access.
+- Replacing the pop-ups needs Accessibility access. The menu item shows a dash while it waits for that. After rebuilding
+  the app, macOS may ask again: remove Boop from the Accessibility list and add it back.
+- Brightness covers the built-in display only, through a macOS call Apple doesn't document, so an update may stop it.
 - Music from browsers and other apps isn't shown: macOS has no public API for it.
 - The app isn't notarized, so a copy sent to another Mac is blocked until allowed in Privacy & Security.
