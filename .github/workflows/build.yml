@@ -8,9 +8,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: swift test
+      - run: swift run Boop --snapshots build/snapshots
       - run: ./scripts/build-app.sh
+      - name: The app starts and stays up
+        run: open build/Boop.app && sleep 5 && pgrep -x Boop
       - run: ditto -c -k --keepParent build/Boop.app Boop.zip
       - uses: actions/upload-artifact@v4
         with:
           name: Boop
           path: Boop.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: snapshots
+          path: build/snapshots
