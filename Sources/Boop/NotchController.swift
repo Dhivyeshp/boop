@@ -1,0 +1,117 @@
+import AppKit
+import BoopCore
+import SwiftUI
+
+/// A see-through window over the notch that never takes focus from the app in use.
+final class NotchPanel: NSPanel {
+    init() {
+        super.init(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel],
+                   backing: .buffered, defer: false)
+        isOpaque = false
+        backgroundColor = .clear
+        hasShadow = false
+        hidesOnDeactivate = false
+        isReleasedWhenClosed = false
+        level = NSWindow.Level(rawValue: NSWindow.Level.mainMenu.rawValue + 3)
+        collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary, .ignoresCycle]
+        ignoresMouseEvents = true
+    }
+
+    override var canBecomeKey: Bool { true }
+
+    // AppKit otherwise pushes windows down below the menu bar.
+    override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }
+}
+
+/// Buttons react to the first click even though the panel isn't focused.
+final class FirstMouseHostingView<Content: View>: NSHostingView<Content> {
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+}
+
+/// Places the panel and opens or closes it as the pointer comes and goes.
+///
+/// While closed the window ignores the mouse, so clicks reach the menu bar and
+/// a global monitor sees the pointer. While open, a slow timer checks for it leaving.
+@MainActor
+final class NotchController {
+    private static let hoverDelay: TimeInterval = 0.12
+
+    private let panel = NotchPanel()
+    private let model: NotchModel
+    private var monitor: Any?
+    private var leaveTimer: Timer?
+    private var pendingOpen: Task<Void, Never>?
+
+    init() {
+        model = NotchModel(geometry: Self.currentGeometry())
+        let view = FirstMouseHostingView(rootView: NotchView(model: model))
+        view.sizingOptions = []
+        panel.contentView = view
+        place()
+        panel.orderFrontRegardless()
+
+        monitor = NSEvent.addGlobalMonitorForEvents(matching: .mouseMoved) { [weak self] _ in
+            Task { @MainActor in self?.pointerMoved() }
+        }
+        NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification,
+                                               object: nil, queue: .main) { [weak self] _ in
+            Task { @MainActor in self?.place() }
+        }
+    }
+
+    /// The built-in display if it has a notch, otherwise the primary screen.
+    private static func currentGeometry() -> NotchGeometry {
+        let screens = NSScreen.screens
+        guard let screen = screens.first(where: { $0.safeAreaInsets.top > 0 }) ?? screens.first else {
+            return NotchGeometry(screen: .zero, topInset: 0, leftWidth: nil, rightWidth: nil)
+        }
+        return NotchGeometry(screen: screen.frame, topInset: screen.safeAreaInsets.top,
+                             leftWidth: screen.auxiliaryTopLeftArea?.width,
+                             rightWidth: screen.auxiliaryTopRightArea?.width)
+    }
+
+    private func place() {
+        model.geometry = Self.currentGeometry()
+        panel.setFrame(model.geometry.frame(for: NotchGeometry.expandedSize), display: true)
+    }
+
+    private var isOverClosed: Bool {
+        model.geometry.isOverClosed(NSEvent.mouseLocation, activity: model.activity)
+    }
+
+    private func pointerMoved() {
+        guard !model.isExpanded else { return }
+        guard isOverClosed else {
+            pendingOpen?.cancel()
+            pendingOpen = nil
+            return
+        }
+        guard pendingOpen == nil else { return }
+        // A short wait, so passing over the notch doesn't open it.
+        pendingOpen = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: UInt64(Self.hoverDelay * 1_000_000_000))
+            guard let self, !Task.isCancelled else { return }
+            self.pendingOpen = nil
+            if self.isOverClosed { self.open() }
+        }
+    }
+
+    private func open() {
+        model.isExpanded = true
+        panel.ignoresMouseEvents = false
+        NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
+        leaveTimer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in
+            Task { @MainActor in self?.closeIfPointerLeft() }
+        }
+    }
+
+    private func closeIfPointerLeft() {
+        // Stay open while a button is held: the progress bar may be mid-drag.
+        guard model.isExpanded, NSEvent.pressedMouseButtons == 0,
+              !model.geometry.isOverExpanded(NSEvent.mouseLocation) else { return }
+        leaveTimer?.invalidate()
+        leaveTimer = nil
+        panel.ignoresMouseEvents = true
+        model.isExpanded = false
+    }
+}
