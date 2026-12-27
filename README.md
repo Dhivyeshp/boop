@@ -5,6 +5,8 @@ A macOS app that turns the MacBook notch into something useful. Hover over it an
 - **Now playing**: Apple Music and Spotify, with artwork, controls and a progress bar you can drag
 - **Live activities** beside the camera: music, volume changes, wireless headphones connecting, and a flash when you plug in
 - **Volume and brightness in the notch** instead of the macOS pop-ups (turn on in the menu). Hold Option and Shift for smaller steps
+- **Copied things**: the last 20 files, images, texts and links you copied. Click one to copy it again, or drag it out
+  (turn on in the notch or the menu)
 - **Next event** from your calendar in the open notch (turn on in the menu)
 - Works on Macs without a notch too: push the pointer against the top center of the screen
 
@@ -23,6 +25,7 @@ without it you still see the song title, but not the artwork or controls.
 
 The only network request is for Spotify's cover image, from the address Spotify gives.
 Your calendar is only read on this Mac.
+Copied things stay in memory, are gone when Boop quits, and skip whatever a password manager marks as private.
 Only your menu choices are stored on disk.
 
 ## Layout
