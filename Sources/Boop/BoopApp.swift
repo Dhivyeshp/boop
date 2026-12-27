@@ -8,6 +8,7 @@ struct BoopApp {
     @MainActor static func main() {
         #if DEBUG
         if let flag = CommandLine.arguments.firstIndex(of: "--snapshots"), CommandLine.arguments.count > flag + 1 {
+            _ = NSApplication.shared
             Snapshots.write(to: URL(fileURLWithPath: CommandLine.arguments[flag + 1]))
             return
         }
@@ -24,6 +25,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var controller: NotchController?
     private var statusItem: NSStatusItem?
     private let popUpsItem = NSMenuItem(title: "Replace Volume and Brightness Pop-ups", action: #selector(togglePopUps), keyEquivalent: "")
+    private let clipsItem = NSMenuItem(title: "Keep What I Copy", action: #selector(toggleClips), keyEquivalent: "")
     private let eventItem = NSMenuItem(title: "Show Next Calendar Event", action: #selector(toggleEvent), keyEquivalent: "")
     private let loginItem = NSMenuItem(title: "Open at Login", action: #selector(toggleLogin), keyEquivalent: "")
 
@@ -35,7 +37,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                                      accessibilityDescription: "Boop")
         let menu = NSMenu()
         menu.delegate = self
-        for item in [popUpsItem, eventItem, loginItem] {
+        for item in [clipsItem, popUpsItem, eventItem, loginItem] {
             item.target = self
             menu.addItem(item)
         }
@@ -47,6 +49,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         popUpsItem.state = !Settings.replacesPopUps ? .off : AXIsProcessTrusted() ? .on : .mixed
+        clipsItem.state = Settings.keepsClips ? .on : .off
         eventItem.state = Settings.showsNextEvent ? .on : .off
         loginItem.state = SMAppService.mainApp.status == .enabled ? .on : .off
     }
@@ -54,6 +57,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func togglePopUps() {
         // A dash in the menu means it is waiting for Accessibility: ask again instead of turning it off.
         controller?.model.setReplacesPopUps(popUpsItem.state != .on)
+    }
+
+    @objc private func toggleClips() {
+        controller?.model.setKeepsClips(!Settings.keepsClips)
     }
 
     @objc private func toggleEvent() {

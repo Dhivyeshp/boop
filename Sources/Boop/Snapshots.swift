@@ -24,20 +24,51 @@ enum Snapshots {
             model.isExpanded = true
             save(model, as: name, in: folder)
         }
+        let clips: [Clip.Content] = [
+            .files([URL(fileURLWithPath: "/System/Applications/Calculator.app")]), .image(samplePicture()),
+            .text("Remember to bring the charger and the blue notebook on Friday"),
+            .text("https://example.com/page"), .files([URL(fileURLWithPath: "/etc/hosts"), URL(fileURLWithPath: "/etc/shells")]),
+        ]
+        for (name, contents) in [("clips-off", nil), ("clips-empty", []), ("clips", clips)] as [(String, [Clip.Content]?)] {
+            let model = NotchModel.sample(song: song)
+            if let contents { model.clipboard.setSample(contents) }
+            model.page = .clips
+            model.isExpanded = true
+            save(model, as: name, in: folder)
+        }
+    }
+
+    private static func samplePicture() -> Data {
+        let image = NSImage(size: CGSize(width: 300, height: 200), flipped: false) { rect in
+            NSGradient(starting: .systemOrange, ending: .systemPurple)?.draw(in: rect, angle: 60)
+            return true
+        }
+        return image.tiffRepresentation.flatMap(NSBitmapImageRep.init(data:))?
+            .representation(using: .png, properties: [:]) ?? Data()
     }
 
     private static func save(_ model: NotchModel, as name: String, in folder: URL) {
         let size = NotchGeometry.expandedSize
-        let renderer = ImageRenderer(content: NotchView(model: model)
+        // A real window rather than ImageRenderer, which leaves scroll views blank.
+        let view = NSHostingView(rootView: NotchView(model: model)
             .frame(width: size.width, height: size.height)
             .background(Color(red: 0.55, green: 0.65, blue: 0.85)))
-        renderer.scale = 2
-        guard let image = renderer.cgImage,
-              let png = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]) else {
+        let window = NSWindow(contentRect: CGRect(origin: .zero, size: size), styleMask: .borderless,
+                              backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = view
+        view.layoutSubtreeIfNeeded()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+        guard let bitmap = NSBitmapImageRep(
+            bitmapDataPlanes: nil, pixelsWide: Int(size.width * 2), pixelsHigh: Int(size.height * 2),
+            bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+            colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0) else {
             print("Could not draw \(name)")
             return
         }
-        try? png.write(to: folder.appendingPathComponent(name + ".png"))
+        bitmap.size = size
+        view.cacheDisplay(in: view.bounds, to: bitmap)
+        try? bitmap.representation(using: .png, properties: [:])?.write(to: folder.appendingPathComponent(name + ".png"))
     }
 }
 #endif

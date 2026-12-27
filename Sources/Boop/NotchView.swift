@@ -44,7 +44,7 @@ struct NotchView: View {
         ZStack(alignment: .top) {
             shape.fill(.black)
             if model.isExpanded {
-                ExpandedView(model: model, music: model.music)
+                ExpandedView(model: model, music: model.music, clipboard: model.clipboard)
                     .transition(.opacity.combined(with: .scale(scale: 0.92, anchor: .top)))
             } else {
                 ClosedView(activity: model.activity, notch: model.geometry.notch, music: model.music)
@@ -136,11 +136,20 @@ private struct EqualizerView: View {
 private struct ExpandedView: View {
     @ObservedObject var model: NotchModel
     @ObservedObject var music: MusicMonitor
+    @ObservedObject var clipboard: ClipboardMonitor
 
     var body: some View {
         VStack(spacing: 8) {
-            HStack { // either side of the camera
-                Text("Boop").foregroundStyle(.secondary)
+            HStack(spacing: 4) { // either side of the camera
+                tab(.music, "music.note", "Now playing")
+                tab(.clips, "doc.on.clipboard", "Copied")
+                if model.page == .clips && !clipboard.history.clips.isEmpty {
+                    Button(action: clipboard.clear) { icon("trash") }
+                        .buttonStyle(.plain)
+                        .foregroundStyle(.secondary)
+                        .help("Clear")
+                        .accessibilityLabel("Clear")
+                }
                 Spacer()
                 if let battery = model.battery {
                     Label("\(battery.percent)%", systemImage: battery.isPluggedIn ? "bolt.fill" : "battery.75")
@@ -151,12 +160,36 @@ private struct ExpandedView: View {
             .font(.system(size: 11, weight: .medium))
             .frame(height: model.geometry.notch.height)
 
-            PlayerView(music: music).frame(maxWidth: .infinity, maxHeight: .infinity)
+            Group {
+                switch model.page {
+                case .music: PlayerView(music: music)
+                case .clips: ClipsView(clipboard: clipboard) { model.setKeepsClips(true) }
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
             if let event = model.event { EventRow(event: event) }
         }
         .padding(.horizontal, 20)
         .padding(.bottom, 16)
         .foregroundStyle(.white)
+    }
+}
+
+private extension ExpandedView {
+    func icon(_ symbol: String) -> some View {
+        Image(systemName: symbol).frame(width: 26, height: 22).contentShape(Rectangle())
+    }
+
+    func tab(_ page: Page, _ symbol: String, _ label: String) -> some View {
+        let isSelected = model.page == page
+        return Button { model.page = page } label: {
+            icon(symbol).background(Capsule().fill(.white.opacity(isSelected ? 0.18 : 0)))
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(isSelected ? Color.white : Color.secondary)
+        .help(label)
+        .accessibilityLabel(label)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
 

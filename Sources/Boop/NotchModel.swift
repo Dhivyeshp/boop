@@ -1,18 +1,29 @@
 import AppKit
 import BoopCore
 
+/// The sections of the open notch.
+enum Page {
+    case music, clips
+}
+
 /// Everything the notch shows. Views read it; monitors feed it.
 @MainActor
 final class NotchModel: ObservableObject {
     @Published var geometry: NotchGeometry
     @Published var isExpanded = false {
-        didSet { if isExpanded && !oldValue { calendar.refresh() } }
+        didSet {
+            guard isExpanded && !oldValue else { return }
+            calendar.refresh()
+            clipboard.removeMissingFiles()
+        }
     }
+    @Published var page: Page = .music
     @Published private(set) var activity: Activity = .none
     @Published private(set) var battery: BatteryState?
     @Published private(set) var event: UpcomingEvent?
 
     let music = MusicMonitor()
+    let clipboard = ClipboardMonitor()
     private let batteryMonitor = BatteryMonitor()
     private let volumeMonitor = VolumeMonitor()
     private let calendar = CalendarMonitor()
@@ -47,6 +58,7 @@ final class NotchModel: ObservableObject {
         music.start()
         batteryMonitor.start()
         volumeMonitor.start()
+        if Settings.keepsClips { clipboard.start() }
         if Settings.replacesPopUps { levelKeys.start(askForPermission: false) }
         if Settings.showsNextEvent { Task { _ = await calendar.start() } }
     }
@@ -67,6 +79,11 @@ final class NotchModel: ObservableObject {
     func setReplacesPopUps(_ on: Bool) {
         Settings.replacesPopUps = on
         if on { levelKeys.start(askForPermission: true) } else { levelKeys.stop() }
+    }
+
+    func setKeepsClips(_ on: Bool) {
+        Settings.keepsClips = on
+        if on { clipboard.start() } else { clipboard.stop() }
     }
 
     /// Returns false if the calendar was refused.
@@ -111,11 +128,15 @@ final class NotchModel: ObservableObject {
     #endif
 }
 
-/// Both are off until chosen in the menu, because each needs a permission.
+/// All off until chosen, because each needs a permission or sees something private.
 enum Settings {
     static var replacesPopUps: Bool {
         get { UserDefaults.standard.bool(forKey: "replacesPopUps") }
         set { UserDefaults.standard.set(newValue, forKey: "replacesPopUps") }
+    }
+    static var keepsClips: Bool {
+        get { UserDefaults.standard.bool(forKey: "keepsClips") }
+        set { UserDefaults.standard.set(newValue, forKey: "keepsClips") }
     }
     static var showsNextEvent: Bool {
         get { UserDefaults.standard.bool(forKey: "showsNextEvent") }
