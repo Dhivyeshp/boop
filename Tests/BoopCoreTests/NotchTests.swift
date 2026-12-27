@@ -1,0 +1,43 @@
+import XCTest
+@testable import BoopCore
+
+final class NotchTests: XCTestCase {
+    let now = Date(timeIntervalSince1970: 1_000)
+    let macBook = NotchGeometry(screen: CGRect(x: 0, y: 0, width: 1512, height: 982),
+                                topInset: 32, leftWidth: 663, rightWidth: 664)
+    let external = NotchGeometry(screen: CGRect(x: 1512, y: 100, width: 1920, height: 1080),
+                                 topInset: 0, leftWidth: nil, rightWidth: nil)
+
+    func testNotchSizeComesFromTheMenuBarAreas() {
+        XCTAssertTrue(macBook.hasNotch)
+        XCTAssertEqual(macBook.notch, CGSize(width: 185, height: 32))
+    }
+
+    func testShapeHangsFromTheTopCenterOfItsOwnScreen() {
+        let frame = external.frame(for: CGSize(width: 200, height: 50))
+        XCTAssertEqual(frame.midX, 1512 + 960)
+        XCTAssertEqual(frame.maxY, 1180)
+    }
+
+    func testPointerAgainstTheTopEdgeCounts() {
+        XCTAssertTrue(macBook.isOverClosed(CGPoint(x: 756, y: 982), activity: .none))
+        XCTAssertFalse(macBook.isOverClosed(CGPoint(x: 500, y: 982), activity: .none))
+    }
+
+    func testScreenWithoutNotchIsHiddenAndOpensOnlyFromTheEdge() {
+        XCTAssertEqual(external.closedSize(for: .none).height, 0)
+        XCTAssertGreaterThan(external.closedSize(for: .music).height, 0)
+        XCTAssertTrue(external.isOverClosed(CGPoint(x: 2472, y: 1179), activity: .none))
+        XCTAssertFalse(external.isOverClosed(CGPoint(x: 2472, y: 1165), activity: .none))
+    }
+
+    func testTransientCoversMusicThenGivesWay() {
+        var arbiter = ActivityArbiter()
+        arbiter.isMusicPlaying = true
+        arbiter.show(.charging(percent: 80), for: 3, now: now)
+        XCTAssertEqual(arbiter.current(at: now), .charging(percent: 80))
+        XCTAssertEqual(arbiter.current(at: now.addingTimeInterval(3)), .music)
+        arbiter.isMusicPlaying = false
+        XCTAssertEqual(arbiter.current(at: now.addingTimeInterval(3)), .none)
+    }
+}

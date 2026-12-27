@@ -1,0 +1,39 @@
+import Foundation
+
+/// What the closed notch shows beside the camera.
+public enum Activity: Equatable, Sendable {
+    case none
+    case music
+    case charging(percent: Int)
+    case volume(level: Double, muted: Bool)
+
+    /// Space needed on each side of the notch.
+    public var wingWidth: CGFloat {
+        switch self {
+        case .none: return 0
+        case .music: return 38
+        case .charging: return 58
+        case .volume: return 84
+        }
+    }
+}
+
+/// Decides which activity wins: a short-lived one (volume, charging) covers
+/// the ongoing one (music) until it expires.
+public struct ActivityArbiter: Sendable {
+    public var isMusicPlaying = false
+    private var transient: Activity?
+    private var expires = Date.distantPast
+
+    public init() {}
+
+    public mutating func show(_ activity: Activity, for seconds: TimeInterval, now: Date) {
+        transient = activity
+        expires = now.addingTimeInterval(seconds)
+    }
+
+    public func current(at now: Date) -> Activity {
+        if let transient, now < expires { return transient }
+        return isMusicPlaying ? .music : .none
+    }
+}
