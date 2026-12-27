@@ -1,4 +1,5 @@
 import AudioToolbox
+import BoopCore
 import CoreAudio
 import Foundation
 import IOKit.ps
@@ -48,6 +49,7 @@ final class BatteryMonitor {
 @MainActor
 final class VolumeMonitor {
     var onChange: ((Double, Bool) -> Void)?
+    var onHeadphones: ((String) -> Void)?
 
     private static let volume = AudioObjectPropertyAddress(
         mSelector: kAudioHardwareServiceDeviceProperty_VirtualMainVolume,
@@ -59,6 +61,13 @@ final class VolumeMonitor {
         mSelector: kAudioHardwarePropertyDefaultOutputDevice,
         mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
 
+    private static let name = AudioObjectPropertyAddress(
+        mSelector: kAudioObjectPropertyName,
+        mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
+    private static let transport = AudioObjectPropertyAddress(
+        mSelector: kAudioDevicePropertyTransportType,
+        mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
+
     private var device = AudioObjectID(kAudioObjectUnknown)
     private var listener: AudioObjectPropertyListenerBlock?
     private var last: (level: Double, muted: Bool)?
@@ -66,9 +75,22 @@ final class VolumeMonitor {
     func start() {
         var address = Self.defaultOutput
         AudioObjectAddPropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &address, .main) { [weak self] _, _ in
-            Task { @MainActor in self?.attach() }
+            Task { @MainActor in self?.outputChanged() }
         }
         attach()
+    }
+
+    private func outputChanged() {
+        let previous = device
+        attach()
+        if device != previous, let name = wirelessName() { onHeadphones?(name) }
+    }
+
+    private func wirelessName() -> String? {
+        let transport = Self.read(device, Self.transport, as: UInt32(0))
+        guard transport == kAudioDeviceTransportTypeBluetooth || transport == kAudioDeviceTransportTypeBluetoothLE,
+              let name = Self.read(device, Self.name, as: Unmanaged<CFString>?.none) else { return nil }
+        return name?.takeRetainedValue() as String?
     }
 
     private func attach() {
@@ -93,6 +115,28 @@ final class VolumeMonitor {
         return (Double(level), Self.read(device, Self.mute, as: UInt32(0)) == 1)
     }
 
+    /// Both return false if this output has no such control, as with many HDMI displays.
+    func step(up: Bool, fine: Bool) -> Bool {
+        guard let now = current(),
+              write(Self.volume, Float32(LevelStep.next(from: now.level, up: up, fine: fine))) else { return false }
+        if now.muted { _ = write(Self.mute, UInt32(0)) }
+        show()
+        return true
+    }
+
+    func toggleMute() -> Bool {
+        guard let now = current(), write(Self.mute, UInt32(now.muted ? 0 : 1)) else { return false }
+        show()
+        return true
+    }
+
+    /// Shows the level even if it didn't move, so a key press at full volume isn't ignored.
+    private func show() {
+        guard let now = current() else { return }
+        last = now
+        onChange?(now.level, now.muted)
+    }
+
     private func report() {
         guard let now = current() else { return }
         if let last, last == now { return } // one key press can notify more than once
@@ -102,7 +146,19 @@ final class VolumeMonitor {
 
     private static func read<T>(_ object: AudioObjectID, _ property: AudioObjectPropertyAddress, as initial: T) -> T? {
         var address = property, value = initial, size = UInt32(MemoryLayout<T>.size)
-        let status = AudioObjectGetPropertyData(object, &address, 0, nil, &size, &value)
+        let status = withUnsafeMutablePointer(to: &value) {
+            AudioObjectGetPropertyData(object, &address, 0, nil, &size, $0)
+        }
         return status == noErr ? value : nil
+    }
+
+    private func write<T>(_ property: AudioObjectPropertyAddress, _ value: T) -> Bool {
+        var address = property
+        var settable = DarwinBoolean(false)
+        guard AudioObjectHasProperty(device, &address),
+              AudioObjectIsPropertySettable(device, &address, &settable) == noErr, settable.boolValue else { return false }
+        return withUnsafePointer(to: value) {
+            AudioObjectSetPropertyData(device, &address, 0, nil, UInt32(MemoryLayout<T>.size), $0)
+        } == noErr
     }
 }

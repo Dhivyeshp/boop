@@ -6,6 +6,12 @@ struct BoopApp {
     @MainActor private static let delegate = AppDelegate()
 
     @MainActor static func main() {
+        #if DEBUG
+        if let flag = CommandLine.arguments.firstIndex(of: "--snapshots"), CommandLine.arguments.count > flag + 1 {
+            Snapshots.write(to: URL(fileURLWithPath: CommandLine.arguments[flag + 1]))
+            return
+        }
+        #endif
         let app = NSApplication.shared
         app.delegate = delegate
         app.setActivationPolicy(.accessory) // menu bar only, no Dock icon
@@ -17,6 +23,8 @@ struct BoopApp {
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var controller: NotchController?
     private var statusItem: NSStatusItem?
+    private let popUpsItem = NSMenuItem(title: "Replace Volume and Brightness Pop-ups", action: #selector(togglePopUps), keyEquivalent: "")
+    private let eventItem = NSMenuItem(title: "Show Next Calendar Event", action: #selector(toggleEvent), keyEquivalent: "")
     private let loginItem = NSMenuItem(title: "Open at Login", action: #selector(toggleLogin), keyEquivalent: "")
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -27,8 +35,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                                      accessibilityDescription: "Boop")
         let menu = NSMenu()
         menu.delegate = self
-        loginItem.target = self
-        menu.addItem(loginItem)
+        for item in [popUpsItem, eventItem, loginItem] {
+            item.target = self
+            menu.addItem(item)
+        }
         menu.addItem(.separator())
         menu.addItem(NSMenuItem(title: "Quit Boop", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
         item.menu = menu
@@ -36,7 +46,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     func menuNeedsUpdate(_ menu: NSMenu) {
+        popUpsItem.state = !Settings.replacesPopUps ? .off : AXIsProcessTrusted() ? .on : .mixed
+        eventItem.state = Settings.showsNextEvent ? .on : .off
         loginItem.state = SMAppService.mainApp.status == .enabled ? .on : .off
+    }
+
+    @objc private func togglePopUps() {
+        // A dash in the menu means it is waiting for Accessibility: ask again instead of turning it off.
+        controller?.model.setReplacesPopUps(popUpsItem.state != .on)
+    }
+
+    @objc private func toggleEvent() {
+        Task {
+            guard let model = controller?.model, await !model.setShowsNextEvent(!Settings.showsNextEvent) else { return }
+            let alert = NSAlert()
+            alert.messageText = "Boop can't read your calendar"
+            alert.informativeText = "Allow it in System Settings, Privacy & Security, Calendars, then try again."
+            NSApp.activate(ignoringOtherApps: true)
+            alert.runModal()
+        }
     }
 
     @objc private func toggleLogin() {

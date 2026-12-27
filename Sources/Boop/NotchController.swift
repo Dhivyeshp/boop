@@ -37,7 +37,7 @@ final class NotchController {
     private static let hoverDelay: TimeInterval = 0.12
 
     private let panel = NotchPanel()
-    private let model: NotchModel
+    let model: NotchModel
     private var monitor: Any?
     private var leaveTimer: Timer?
     private var pendingOpen: Task<Void, Never>?
@@ -49,6 +49,7 @@ final class NotchController {
         panel.contentView = view
         place()
         panel.orderFrontRegardless()
+        model.start()
 
         monitor = NSEvent.addGlobalMonitorForEvents(matching: .mouseMoved) { [weak self] _ in
             Task { @MainActor in self?.pointerMoved() }

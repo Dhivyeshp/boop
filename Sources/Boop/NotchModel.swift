@@ -5,17 +5,26 @@ import BoopCore
 @MainActor
 final class NotchModel: ObservableObject {
     @Published var geometry: NotchGeometry
-    @Published var isExpanded = false
+    @Published var isExpanded = false {
+        didSet { if isExpanded && !oldValue { calendar.refresh() } }
+    }
     @Published private(set) var activity: Activity = .none
     @Published private(set) var battery: BatteryState?
+    @Published private(set) var event: UpcomingEvent?
 
     let music = MusicMonitor()
     private let batteryMonitor = BatteryMonitor()
     private let volumeMonitor = VolumeMonitor()
+    private let calendar = CalendarMonitor()
+    private let brightness = BrightnessControl()
+    private let levelKeys = LevelKeys()
     private var arbiter = ActivityArbiter()
 
     init(geometry: NotchGeometry) {
         self.geometry = geometry
+    }
+
+    func start() {
         music.onChange = { [weak self] song in
             self?.arbiter.isMusicPlaying = song?.isPlaying ?? false
             self?.refreshActivity()
@@ -29,10 +38,49 @@ final class NotchModel: ObservableObject {
         volumeMonitor.onChange = { [weak self] level, muted in
             self?.flash(.volume(level: level, muted: muted), for: 1.5)
         }
+        volumeMonitor.onHeadphones = { [weak self] name in
+            self?.flash(.headphones(name: name), for: 3)
+        }
+        calendar.onChange = { [weak self] in self?.event = $0 }
+        levelKeys.onKey = { [weak self] key, fine in self?.pressed(key, fine: fine) ?? false }
+
         music.start()
         batteryMonitor.start()
         volumeMonitor.start()
+        if Settings.replacesPopUps { levelKeys.start(askForPermission: false) }
+        if Settings.showsNextEvent { Task { _ = await calendar.start() } }
     }
+
+    private func pressed(_ key: MediaKey, fine: Bool) -> Bool {
+        switch key {
+        case .volumeUp, .volumeDown: return volumeMonitor.step(up: key == .volumeUp, fine: fine)
+        case .mute: return volumeMonitor.toggleMute()
+        case .brightnessUp, .brightnessDown:
+            guard let level = brightness.step(up: key == .brightnessUp, fine: fine) else { return false }
+            flash(.brightness(level: level), for: 1.5)
+            return true
+        }
+    }
+
+    // MARK: Settings
+
+    func setReplacesPopUps(_ on: Bool) {
+        Settings.replacesPopUps = on
+        if on { levelKeys.start(askForPermission: true) } else { levelKeys.stop() }
+    }
+
+    /// Returns false if the calendar was refused.
+    func setShowsNextEvent(_ on: Bool) async -> Bool {
+        guard on else {
+            Settings.showsNextEvent = false
+            calendar.stop()
+            return true
+        }
+        Settings.showsNextEvent = await calendar.start()
+        return Settings.showsNextEvent
+    }
+
+    // MARK: Activity
 
     private func flash(_ activity: Activity, for seconds: TimeInterval) {
         arbiter.show(activity, for: seconds, now: Date())
@@ -46,5 +94,31 @@ final class NotchModel: ObservableObject {
     private func refreshActivity() {
         let next = arbiter.current(at: Date())
         if next != activity { activity = next }
+    }
+
+    #if DEBUG
+    /// A model with made-up contents, for snapshots.
+    static func sample(activity: Activity = .none, song: NowPlaying? = nil, event: UpcomingEvent? = nil) -> NotchModel {
+        let geometry = NotchGeometry(screen: CGRect(x: 0, y: 0, width: 1512, height: 982),
+                                     topInset: 32, leftWidth: 663, rightWidth: 664)
+        let model = NotchModel(geometry: geometry)
+        model.activity = activity
+        model.event = event
+        model.battery = BatteryState(percent: 82, isPluggedIn: false)
+        model.music.setSample(song)
+        return model
+    }
+    #endif
+}
+
+/// Both are off until chosen in the menu, because each needs a permission.
+enum Settings {
+    static var replacesPopUps: Bool {
+        get { UserDefaults.standard.bool(forKey: "replacesPopUps") }
+        set { UserDefaults.standard.set(newValue, forKey: "replacesPopUps") }
+    }
+    static var showsNextEvent: Bool {
+        get { UserDefaults.standard.bool(forKey: "showsNextEvent") }
+        set { UserDefaults.standard.set(newValue, forKey: "showsNextEvent") }
     }
 }

@@ -36,7 +36,7 @@ struct NotchView: View {
         guard model.isExpanded else { return model.geometry.closedSize(for: model.activity) }
         // Room for the flares and the bounce inside the window.
         let full = NotchGeometry.expandedSize
-        return CGSize(width: full.width - 32, height: full.height - 12)
+        return CGSize(width: full.width - 32, height: full.height - (model.event == nil ? 42 : 12))
     }
 
     var body: some View {
@@ -85,6 +85,8 @@ private struct ClosedView: View {
         case .music: ArtworkView(image: music.artwork, radius: 5).frame(width: 22, height: 22)
         case .charging: Image(systemName: "bolt.fill").foregroundStyle(.green)
         case let .volume(level, muted): Image(systemName: Self.speaker(level, muted))
+        case .brightness: Image(systemName: "sun.max.fill")
+        case .headphones: Image(systemName: "headphones")
         }
     }
 
@@ -93,14 +95,17 @@ private struct ClosedView: View {
         case .none: EmptyView()
         case .music: EqualizerView()
         case let .charging(percent): Text("\(percent)%").foregroundStyle(.green).monospacedDigit()
-        case let .volume(level, muted):
-            Capsule().fill(.white.opacity(0.25))
-                .overlay(alignment: .leading) {
-                    Capsule().fill(.white).frame(width: 60 * (muted ? 0 : level))
-                }
-                .frame(width: 60, height: 5)
-                .clipShape(Capsule())
+        case let .volume(level, muted): bar(muted ? 0 : level)
+        case let .brightness(level): bar(level)
+        case let .headphones(name): Text(name).font(.system(size: 11, weight: .medium)).lineLimit(1).padding(.horizontal, 8)
         }
+    }
+
+    private func bar(_ level: Double) -> some View {
+        Capsule().fill(.white.opacity(0.25))
+            .overlay(alignment: .leading) { Capsule().fill(.white).frame(width: 60 * level) }
+            .frame(width: 60, height: 5)
+            .clipShape(Capsule())
     }
 
     private static func speaker(_ level: Double, _ muted: Bool) -> String {
@@ -147,10 +152,30 @@ private struct ExpandedView: View {
             .frame(height: model.geometry.notch.height)
 
             PlayerView(music: music).frame(maxWidth: .infinity, maxHeight: .infinity)
+            if let event = model.event { EventRow(event: event) }
         }
         .padding(.horizontal, 20)
         .padding(.bottom, 16)
         .foregroundStyle(.white)
+    }
+}
+
+private struct EventRow: View {
+    let event: UpcomingEvent
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 15)) { timeline in
+            HStack(spacing: 6) {
+                Image(systemName: "calendar")
+                Text(event.title).foregroundStyle(.white).lineLimit(1)
+                Spacer(minLength: 8)
+                Text(event.countdown(at: timeline.date) ?? event.start.formatted(date: .omitted, time: .shortened))
+                    .monospacedDigit()
+            }
+            .font(.system(size: 11, weight: .medium))
+            .foregroundStyle(.secondary)
+        }
+        .frame(height: 22)
     }
 }
 

@@ -23,6 +23,10 @@ cat > "$app/Contents/Info.plist" <<'PLIST'
     <key>LSUIElement</key><true/>
     <key>NSAppleEventsUsageDescription</key>
     <string>Boop shows the current song and its artwork, and lets you control it.</string>
+    <key>NSCalendarsUsageDescription</key>
+    <string>Boop shows your next event in the notch.</string>
+    <key>NSCalendarsFullAccessUsageDescription</key>
+    <string>Boop shows your next event in the notch.</string>
 </dict>
 </plist>
 PLIST

@@ -122,6 +122,10 @@ final class MusicMonitor: ObservableObject {
         return try? await URLSession(configuration: .ephemeral).data(from: url).0
     }
 
+    #if DEBUG
+    func setSample(_ song: NowPlaying?) { self.song = song }
+    #endif
+
     // MARK: Controls
 
     func playPause() { send("playpause") }

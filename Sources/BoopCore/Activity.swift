@@ -6,6 +6,8 @@ public enum Activity: Equatable, Sendable {
     case music
     case charging(percent: Int)
     case volume(level: Double, muted: Bool)
+    case brightness(level: Double)
+    case headphones(name: String)
 
     /// Space needed on each side of the notch.
     public var wingWidth: CGFloat {
@@ -13,7 +15,8 @@ public enum Activity: Equatable, Sendable {
         case .none: return 0
         case .music: return 38
         case .charging: return 58
-        case .volume: return 84
+        case .volume, .brightness: return 84
+        case .headphones: return 110
         }
     }
 }
