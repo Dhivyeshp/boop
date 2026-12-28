@@ -50,4 +50,14 @@ cat > "$app/Contents/Info.plist" <<'PLIST'
 PLIST
 /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $(cat VERSION)" "$app/Contents/Info.plist"
 codesign --force --sign - "$app"
+
+# DISK_IMAGE=1 also makes a disk image to drag Boop from.
+if [ -n "${DISK_IMAGE:-}" ]; then
+    folder="$(mktemp -d)"
+    ditto "$app" "$folder/Boop.app"
+    ln -s /Applications "$folder/Applications"
+    rm -f build/Boop.dmg
+    hdiutil create -quiet -volname Boop -srcfolder "$folder" -format UDZO build/Boop.dmg
+    rm -rf "$folder"
+fi
 echo "Built $app"
