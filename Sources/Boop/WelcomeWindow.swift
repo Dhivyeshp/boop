@@ -21,7 +21,9 @@ final class WelcomeWindow: NSObject, NSWindowDelegate {
             window.isReleasedWhenClosed = false
             window.backgroundColor = .black
             window.appearance = NSAppearance(named: .darkAqua)
-            window.contentView = NSHostingView(rootView: WelcomeView(model: model) { [weak window] in window?.close() })
+            let view = NSHostingView(rootView: WelcomeView(model: model) { [weak window] in window?.close() })
+            view.sizingOptions = [] // or it makes the window taller by the hidden title bar
+            window.contentView = view
             window.delegate = self
             window.center()
             self.window = window

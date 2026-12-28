@@ -78,7 +78,7 @@ struct WelcomeView: View {
             return hasFoundNotch
                 ? "Swipe sideways with two fingers to turn my pages. Drag files onto me and I'll remember where they are."
                 : "Move your pointer to the \(place) and wait a moment."
-        case .choose: return "All off until you say so. You can change your mind in the menu bar."
+        case .choose: return "Turn on what you like. You can always change it in my menu."
         case .done:
             return "Play something in Music or Spotify and I'll dance. macOS will ask if I may see and control the player: "
                 + "that's for the cover and the buttons.\n\nMy menu is at the top right of your screen."
