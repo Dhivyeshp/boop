@@ -1,6 +1,7 @@
 import AppKit
 import BoopCore
 import CryptoKit
+import os
 
 /// Looks for a newer Boop on GitHub and, when told to, puts it in place of this one.
 @MainActor
@@ -9,7 +10,11 @@ final class Updater: ObservableObject {
 
     static let repository = "Dhivyeshp/boop"
 
-    @Published private(set) var state = State.idle
+    @Published private(set) var state = State.idle {
+        // For `log show --predicate 'subsystem == "app.boop.Boop"'`, when an update doesn't come.
+        didSet { if state != oldValue { Self.log.notice("\(String(describing: self.state), privacy: .public)") } }
+    }
+    private static let log = Logger(subsystem: "app.boop.Boop", category: "updates")
     @Published private(set) var release: Release?
     /// Called once for each new version.
     var onFind: ((Release) -> Void)?
