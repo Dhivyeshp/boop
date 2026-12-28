@@ -1,7 +1,7 @@
 import BoopCore
 import SceneKit
 
-/// The 3D Boop: a soft pink ball with big teal eyes, little paws and a tuft that wobbles.
+/// The 3D Boop: a soft ball of fur with big teal eyes, little paws and a tuft that wobbles.
 /// One unit is about the radius of its body.
 @MainActor
 final class CharacterScene {
@@ -17,7 +17,8 @@ final class CharacterScene {
     private var openMouth = SCNNode()
     private(set) var puppet: Puppet!
 
-    init() {
+    init(coat: Coat = .pink) {
+        Paint.coat = coat
         scene.background.contents = NSColor.clear
         addLights()
         let camera = SCNNode()
@@ -67,13 +68,23 @@ final class CharacterScene {
         static func center(_ side: Double) -> SCNVector3 { Shape.point(turn: side * place.turn, y: place.y, out: -0.2) }
     }
 
-    private enum Paint {
-        static let skin = NSColor(srgbRed: 0.98, green: 0.68, blue: 0.74, alpha: 1)
+    /// The colors, painted for pink fur and turned to the coat Boop wears.
+    @MainActor private enum Paint {
+        static var coat = Coat.pink
+        private static func color(_ red: Double, _ green: Double, _ blue: Double) -> NSColor {
+            let tone = coat.tone(SIMD3(red, green, blue))
+            return NSColor(srgbRed: tone.x, green: tone.y, blue: tone.z, alpha: 1)
+        }
+        static var skin: NSColor { color(0.97, 0.68, 0.77) }
+        /// Pads and cheeks stay pink under every coat.
         static let pale = NSColor(srgbRed: 0.98, green: 0.62, blue: 0.68, alpha: 1)
-        static let lid = NSColor(srgbRed: 0.97, green: 0.68, blue: 0.75, alpha: 1)
+        static var lid: NSColor { color(0.97, 0.68, 0.75) }
         static let ink = NSColor(srgbRed: 0.33, green: 0.12, blue: 0.19, alpha: 1)
         // Fur, as red, green and blue.
-        static let pink = SIMD3(1, 0.76, 0.83), mauve = SIMD3(0.95, 0.7, 0.86), blush = SIMD3(1, 0.5, 0.57), brow = SIMD3(0.8, 0.42, 0.53)
+        static var pink: SIMD3<Double> { coat.tone(SIMD3(1, 0.76, 0.83)) }
+        static var mauve: SIMD3<Double> { coat.tone(SIMD3(0.95, 0.7, 0.86)) }
+        static let blush = SIMD3(1, 0.5, 0.57)
+        static var brow: SIMD3<Double> { coat.tone(SIMD3(0.8, 0.42, 0.53)) }
     }
 
     private func build() {
@@ -82,7 +93,8 @@ final class CharacterScene {
         // The blob squashes toward its feet, not its middle.
         blob.pivot = SCNMatrix4MakeTranslation(0, -Shape.height, 0)
         blob.position.y = -Shape.height
-        blob.addChildNode(SCNNode(geometry: Self.ballOfFur(Self.matte(NSColor(srgbRed: 0.97, green: 0.68, blue: 0.77, alpha: 1), roughness: 0.9))))
+        blob.addChildNode(SCNNode(geometry: Self.ballOfFur(Self.matte(Paint.skin, roughness: 0.9))))
+        let (pink, mauve, blush) = (Paint.pink, Paint.mauve, Paint.blush)
         blob.addChildNode(Self.fur(26_000, length: 0.2) { up, turn in
             let slope = asin(up), place = Shape.point(turn: turn, y: Shape.height * up)
             let (x, y, z) = (Double(place.x), Double(place.y), Double(place.z))
@@ -100,7 +112,7 @@ final class CharacterScene {
             let comb = flow / size * 0.75 + SIMD3(0, -0.22, 0)
             let toCheek = min(distance(to: Shape.point(turn: -0.78, y: -0.2)), distance(to: Shape.point(turn: 0.78, y: -0.2)))
             let warmth = 0.85 * exp(-pow(toCheek / 0.2, 2)), low = min(max(0.35 - y * 0.6, 0), 1)
-            let color = Paint.pink + (Paint.mauve - Paint.pink) * low
+            let color = pink + (mauve - pink) * low
             // Locks of hair that lean the same way, instead of every hair for itself.
             let lock = SIMD3(sin(x * 7 + sin(y * 9) * 1.4), sin(y * 8 + sin(z * 7) * 1.4) * 0.6, sin(z * 7 + sin(x * 9) * 1.4)) * 0.22
             // Cheeks puff out on both sides of the mouth, and the fur below lies in their shadow.
@@ -110,7 +122,7 @@ final class CharacterScene {
             let socket = 0.12 * exp(-pow(toEye / 0.11, 2)), under = 0.16 * min(max((-y - 0.45) / 0.55, 0), 1)
             let light = (1 - chin) * (1 - socket) * (1 - under) * (1 + 0.03 * sin(x * 13 + y * 5) * sin(y * 11 + z * 8))
             return Hair(place: puffed, normal: normal, share: share, comb: comb + lock * min(share * 1.6, 1),
-                        color: (color + (Paint.blush - color) * warmth) * light)
+                        color: (color + (blush - color) * warmth) * light)
         })
         blob.addChildNode(face)
         buildFace()

@@ -9,7 +9,7 @@ struct CharacterView: View {
     @Environment(\.accessibilityReduceMotion) private var isStill
 
     var body: some View {
-        Stage(isVisible: isVisible, power: face.power, isStill: isStill,
+        Stage(isVisible: isVisible, power: face.power, isStill: isStill, coat: face.coat,
               pose: .init(mood: face.mood, gaze: isStill ? .zero : face.gaze, isBlinking: face.isBlinking,
                           isHopping: face.isHopping && !isStill, isTilted: face.isTilted && !isStill,
                           isPressed: face.isPressed && !isStill, boops: face.boops))
@@ -21,11 +21,13 @@ struct CharacterView: View {
         let isVisible: Bool
         let power: PowerBudget
         let isStill: Bool
+        let coat: Coat
         let pose: CharacterPose
 
         @MainActor final class Coordinator {
             var character: CharacterScene?
             var pose: CharacterPose?
+            var coat: Coat?
             var warmUp: Task<Void, Never>?
             var isResting = false
             var isWanted = false
@@ -82,6 +84,7 @@ struct CharacterView: View {
 
         func updateNSView(_ view: PassiveView, context: Context) {
             let state = context.coordinator
+            if state.character != nil, state.coat != coat { state.character = nil } // a new coat means new fur
             // Built once Boop has started, and before anyone looks, so opening the page doesn't wait for it.
             if isVisible {
                 build(in: view, state)
@@ -105,9 +108,10 @@ struct CharacterView: View {
 
         @MainActor private func build(in view: PassiveView, _ state: Coordinator) {
             guard state.character == nil else { return }
-            let character = CharacterScene()
+            let character = CharacterScene(coat: coat)
             character.show(pose)
             state.character = character
+            state.coat = coat
             state.pose = pose
             view.scene = character.scene
             view.pointOfView = character.camera
