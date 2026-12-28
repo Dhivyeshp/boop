@@ -116,18 +116,22 @@ struct BoopPage: View {
     let isVisible: Bool
 
     var body: some View {
-        VStack(spacing: 10) {
-            Button(action: face.boop) {
-                FaceView(face: face, size: 66, isVisible: isVisible).padding(.horizontal, 30).contentShape(Rectangle())
+        Button(action: face.boop) {
+            HStack(spacing: 24) {
+                CharacterView(face: face, isVisible: isVisible).frame(width: 170)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(face.mood.line).font(.system(size: 17, weight: .semibold))
+                    Text(face.boops == 0 ? "Go on, give me a boop" : "\(face.boops) \(face.boops == 1 ? "boop" : "boops") so far")
+                        .font(.system(size: 12, weight: .medium)).foregroundStyle(.secondary).monospacedDigit()
+                }
+                .frame(width: 170, alignment: .leading)
             }
-            .buttonStyle(.plain)
-            .help("Boop")
-            HStack(spacing: 6) {
-                Text(face.mood.line).foregroundStyle(.white)
-                if face.boops > 0 { Text("\(face.boops) \(face.boops == 1 ? "boop" : "boops")").foregroundStyle(.secondary).monospacedDigit() }
-            }
-            .font(.system(size: 11, weight: .medium))
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
+        .help("Boop")
+        .padding(.vertical, -6)
     }
 }
 

@@ -23,11 +23,11 @@ struct WelcomeView: View {
     var body: some View {
         VStack(spacing: 0) {
             Button(action: model.face.boop) {
-                FaceView(face: model.face, size: step == .choose ? 48 : 96).padding(20).contentShape(Rectangle())
+                CharacterView(face: model.face).frame(width: step == .choose ? 130 : 250).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .help("Boop")
-            .frame(height: step == .choose ? 104 : 210)
+            .frame(height: step == .choose ? 92 : 220)
 
             VStack(spacing: 10) {
                 Text(title).font(.system(size: 26, weight: .semibold))
