@@ -46,6 +46,16 @@ enum Snapshots {
             save(model, as: name, in: folder)
         }
         save(.sample(activity: .timer, countdown: running), as: "closed-timer", in: folder)
+        for mood in Mood.allCases {
+            let open = NotchModel.sample(song: song)
+            open.face.setSample(mood, gaze: mood == .awake ? CGPoint(x: 0.75, y: -0.5) : .zero)
+            open.page = .boop
+            open.isExpanded = true
+            save(open, as: "boop-\(mood.rawValue)", in: folder)
+            let closed = NotchModel.sample(activity: mood == .grooving ? .music : .face, song: song, artwork: cover)
+            closed.face.setSample(mood)
+            save(closed, as: "closed-boop-\(mood.rawValue)", in: folder)
+        }
         let dropping = NotchModel.sample(song: song, artwork: cover)
         dropping.page = .clips
         dropping.isExpanded = true
@@ -60,6 +70,7 @@ enum Snapshots {
         let now = Date()
         let song = NowPlaying(player: .music, scriptOutput: "playing\nSong Title\nSome Artist\nAlbum\n214\n83", now: now)
         let model = NotchModel.sample(song: song, artwork: NSImage(data: samplePicture()))
+        model.face.setSample(.awake)
         model.clipboard.setSample([.text("Remember to bring the charger on Friday"), .text("https://example.com/page"), .image(samplePicture())])
         model.page = page
         model.isExpanded = true

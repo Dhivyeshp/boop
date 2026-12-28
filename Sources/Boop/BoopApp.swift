@@ -15,7 +15,7 @@ struct BoopApp {
         if let flag = CommandLine.arguments.firstIndex(of: "--demo"), CommandLine.arguments.count > flag + 1 {
             let app = NSApplication.shared
             app.setActivationPolicy(.accessory)
-            Snapshots.demo(page: ["timer": .timer, "clips": .clips][CommandLine.arguments[flag + 1]] ?? .music)
+            Snapshots.demo(page: ["timer": .timer, "clips": .clips, "boop": .boop][CommandLine.arguments[flag + 1]] ?? .music)
             return
         }
         #endif

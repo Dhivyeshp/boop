@@ -16,7 +16,7 @@ jobs:
           sudo defaults write com.apple.universalaccess reduceTransparency -bool false || true
           defaults write com.apple.universalaccess reduceTransparency -bool false || true
           defaults read com.apple.universalaccess reduceTransparency || true
-          for page in music timer clips; do
+          for page in music timer clips boop; do
             .build/debug/Boop --demo $page & demo=$!
             sleep 3
             screencapture -x build/snapshots/screen-$page.png || echo "No screen to capture"
