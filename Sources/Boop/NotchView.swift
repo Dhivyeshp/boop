@@ -120,8 +120,9 @@ private struct Backdrop: View {
                                startPoint: .top, endPoint: .bottom)
                     .frame(width: size.width + 32, height: size.height)
             }
-            // Clears as the notch opens and is back before it has closed.
-            shape.fill(.black)
+            // Clears as the notch opens and is back before it has closed. The outline comes from the clip
+            // around everything, so this fade can keep its own time without the edges drifting apart.
+            Color.black
                 .opacity(isVisible && !isOpaque ? 0 : 1)
                 .animation(.easeOut(duration: isVisible ? 0.35 : 0.14), value: isVisible)
             Group {
@@ -130,13 +131,13 @@ private struct Backdrop: View {
                     .mask(LinearGradient(stops: [.init(color: .clear, location: 0.2), .init(color: .black, location: 0.6)],
                                          startPoint: .top, endPoint: .bottom))
                     .frame(width: size.width, height: size.height)
+                    .animation(.easeInOut(duration: 0.5), value: tint)
                 shape.stroke(LinearGradient(stops: [.init(color: .clear, location: 0.1), .init(color: .white.opacity(0.18), location: 0.4),
                                                     .init(color: .white.opacity(0.5), location: 0.8)],
                                             startPoint: .top, endPoint: .bottom), lineWidth: 1.6)
             }
             .opacity(isVisible ? 1 : 0)
         }
-        .animation(.easeInOut(duration: 0.5), value: tint)
         .allowsHitTesting(false)
     }
 }
