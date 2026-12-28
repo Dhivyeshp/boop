@@ -70,7 +70,7 @@ struct NotchView: View {
                 .allowsHitTesting(model.isExpanded)
                 .accessibilityHidden(!model.isExpanded)
             if !model.isExpanded {
-                ClosedView(activity: model.activity, notch: model.geometry.notch, countdown: model.countdown, music: model.music, face: model.face, showsFace: model.showsFace)
+                ClosedView(activity: model.activity, notch: model.geometry.notch, countdown: model.countdown, event: model.event, music: model.music, face: model.face, showsFace: model.showsFace)
                     .compositingGroup()
                     .transition(Motion.closed)
             }
@@ -87,7 +87,7 @@ struct NotchView: View {
     }
 }
 
-/// Dark glass with a wash of the page's color, the cover's for music. It is solid black at the top, and all over
+/// Dark glass with a soft light in one corner, in the cover's color for music. It is solid black at the top, and all over
 /// while closed, so it can't be told apart from the real notch.
 private struct Backdrop: View {
     let shape: NotchShape
@@ -99,11 +99,8 @@ private struct Backdrop: View {
 
     private var tint: Color {
         switch page {
-        case .music: return music.tint.opacity(music.artwork == nil ? 0.08 : 0.34)
-        case .timer: return .orange.opacity(0.22)
-        case .clips: return .white.opacity(0.08)
-        case .chat: return .teal.opacity(0.24)
-        case .boop: return .pink.opacity(0.26)
+        case .music: return music.tint.opacity(music.artwork == nil ? 0.06 : 0.2)
+        case .timer, .clips, .chat, .boop: return .white.opacity(0.07)
         }
     }
 
@@ -111,8 +108,8 @@ private struct Backdrop: View {
         ZStack(alignment: .top) {
             if !isOpaque {
                 BehindWindowBlur().frame(width: size.width, height: size.height)
-                LinearGradient(stops: [.init(color: .black, location: 0.16), .init(color: .black.opacity(0.62), location: 0.5),
-                                       .init(color: .black.opacity(0.42), location: 1)],
+                LinearGradient(stops: [.init(color: .black, location: 0.16), .init(color: .black.opacity(0.56), location: 0.5),
+                                       .init(color: .black.opacity(0.34), location: 1)],
                                startPoint: .top, endPoint: .bottom)
                     .frame(width: size.width + 32, height: size.height)
             }
@@ -144,6 +141,7 @@ private struct ClosedView: View {
     let activity: Activity
     let notch: CGSize
     let countdown: Countdown?
+    let event: UpcomingEvent?
     @ObservedObject var music: MusicMonitor
     @ObservedObject var face: FaceModel
     let showsFace: Bool
@@ -151,13 +149,32 @@ private struct ClosedView: View {
     var body: some View {
         HStack(spacing: 0) {
             // In a stack, a side keeps its width even with nothing in it.
-            ZStack { leading }.frame(width: activity.wingWidth)
+            ZStack { leading.id(kind).transition(Self.pop) }.frame(width: activity.wingWidth)
             Color.clear.frame(width: notch.width) // the camera
-            ZStack { trailing }.frame(width: activity.wingWidth)
+            ZStack { trailing.id(kind).transition(Self.pop) }.frame(width: activity.wingWidth)
         }
         .frame(height: notch.height)
         .font(.system(size: 12, weight: .semibold))
         .foregroundStyle(.white)
+    }
+
+    private static let pop = AnyTransition.scale(scale: 0.4).combined(with: .opacity)
+
+    /// The same while only a number changes, so a new activity pops in but a new volume just slides.
+    private var kind: Int {
+        switch activity {
+        case .none: return 0
+        case .face: return 1
+        case .music: return 2
+        case .timer: return 3
+        case .timerDone: return 4
+        case .event: return 5
+        case .charging: return 6
+        case .lowBattery: return 7
+        case .volume: return 8
+        case .brightness: return 9
+        case .headphones: return 10
+        }
     }
 
     @ViewBuilder private var leading: some View {
@@ -165,13 +182,14 @@ private struct ClosedView: View {
         case .none: EmptyView()
         case .face: FaceView(face: face, size: 18)
         case .music: ArtworkView(image: music.artwork, radius: 5).frame(width: 22, height: 22)
-        case .charging: Image(systemName: "bolt.fill").foregroundStyle(.green)
-        case .timer: Image(systemName: countdown?.isPaused == true ? "pause.fill" : "timer").foregroundStyle(.orange)
-        case .timerDone: Image(systemName: "bell.fill").foregroundStyle(.orange)
-        case .lowBattery: Image(systemName: "battery.25").foregroundStyle(.red)
+        case .charging: if showsFace { FaceView(face: face, size: 18) } else { Image(systemName: "bolt.fill") }
+        case .timer: if let countdown { TimerRing(countdown: countdown) }
+        case .timerDone: Image(systemName: "bell.fill").modifier(Ringing())
+        case .event: Image(systemName: "calendar").modifier(Ringing())
+        case .lowBattery: if showsFace { FaceView(face: face, size: 18) } else { Image(systemName: "battery.25") }
         case let .volume(level, muted): Image(systemName: Self.speaker(level, muted))
-        case .brightness: Image(systemName: "sun.max.fill")
-        case .headphones: Image(systemName: "headphones")
+        case let .brightness(level): Image(systemName: "sun.max.fill").rotationEffect(.degrees(level * 90)).scaleEffect(0.85 + level * 0.25)
+        case .headphones: Image(systemName: "headphones").modifier(Ringing())
         }
     }
 
@@ -182,10 +200,16 @@ private struct ClosedView: View {
         case .music:
             // Boop dances in place of the bars.
             if showsFace { FaceView(face: face, size: 18, color: music.tint) } else { EqualizerView(tint: music.tint) }
-        case let .charging(percent): Text("\(percent)%").foregroundStyle(.green).monospacedDigit()
-        case .timer: if let countdown { CountdownLabel(countdown: countdown).foregroundStyle(.orange) }
-        case .timerDone: Text("Done").foregroundStyle(.orange)
-        case let .lowBattery(percent): Text("\(percent)%").foregroundStyle(.red).monospacedDigit()
+        case let .charging(percent): BatteryGauge(percent: percent, color: .green)
+        case .timer: if let countdown { CountdownLabel(countdown: countdown) }
+        case .timerDone: Text("Done")
+        case .event:
+            if let event {
+                TimelineView(.periodic(from: .now, by: 5)) { timeline in
+                    Text((event.countdown(at: timeline.date) ?? "Soon").replacingOccurrences(of: "in ", with: ""))
+                }
+            }
+        case let .lowBattery(percent): BatteryGauge(percent: percent, color: .red)
         case let .volume(level, muted): bar(muted ? 0 : level)
         case let .brightness(level): bar(level)
         case let .headphones(name): Text(name).font(.system(size: 11, weight: .medium)).lineLimit(1).padding(.horizontal, 8)
@@ -202,6 +226,63 @@ private struct ClosedView: View {
     private static func speaker(_ level: Double, _ muted: Bool) -> String {
         if muted || level == 0 { return "speaker.slash.fill" }
         return level < 0.34 ? "speaker.wave.1.fill" : level < 0.67 ? "speaker.wave.2.fill" : "speaker.wave.3.fill"
+    }
+}
+
+/// Empties as the time runs out. A step a second can't be told from a glide at this size, and costs next to nothing.
+private struct TimerRing: View {
+    let countdown: Countdown
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 1)) { timeline in
+            let isClosing = !countdown.isPaused && countdown.remaining(at: timeline.date) <= 10
+            let isBeat = isClosing && Int(countdown.remaining(at: timeline.date).rounded(.up)) % 2 == 0
+            ZStack {
+                Circle().stroke(.white.opacity(0.22), lineWidth: 2.5)
+                Circle().trim(from: 0, to: countdown.fraction(at: timeline.date))
+                    .stroke(isClosing ? Color.orange : .white, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                if countdown.isPaused { Image(systemName: "pause.fill").font(.system(size: 6)) }
+            }
+            .frame(width: 15, height: 15)
+            .scaleEffect(isBeat ? 1.18 : 1)
+            .animation(.spring(response: 0.3, dampingFraction: 0.5), value: isBeat)
+        }
+    }
+}
+
+/// A battery that fills up to its level when it appears, with the number inside.
+private struct BatteryGauge: View {
+    let percent: Int
+    let color: Color
+    @State private var isFilled = false
+    @Environment(\.accessibilityReduceMotion) private var isStill
+
+    var body: some View {
+        HStack(spacing: 1.5) {
+            RoundedRectangle(cornerRadius: 5, style: .continuous).fill(color.opacity(0.28))
+                .overlay(alignment: .leading) {
+                    Rectangle().fill(color.opacity(0.85)).frame(width: isFilled || isStill ? 32 * CGFloat(percent) / 100 : 0)
+                }
+                .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
+                .overlay { Text("\(percent)").font(.system(size: 11, weight: .bold)).monospacedDigit() }
+                .frame(width: 32, height: 16)
+            Capsule().fill(color.opacity(0.5)).frame(width: 2, height: 6)
+        }
+        .onAppear { withAnimation(.easeOut(duration: 0.9).delay(0.25)) { isFilled = true } }
+        .accessibilityElement()
+        .accessibilityLabel("\(percent) percent")
+    }
+}
+
+/// Swings to a stop, like something that was just tapped.
+private struct Ringing: ViewModifier {
+    @State private var angle = 24.0
+    @Environment(\.accessibilityReduceMotion) private var isStill
+
+    func body(content: Content) -> some View {
+        content.rotationEffect(.degrees(isStill ? 0 : angle), anchor: .top)
+            .onAppear { withAnimation(.interpolatingSpring(mass: 1, stiffness: 260, damping: 5).delay(0.15)) { angle = 0 } }
     }
 }
 
