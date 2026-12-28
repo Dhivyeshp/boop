@@ -71,7 +71,7 @@ final class CharacterScene {
             let slope = asin(up), y = Shape.height * up
             let side = abs(atan2(sin(turn), cos(turn)))
             // Short around the face, so that it stays easy to read.
-            let nearFace = max(0, 1 - pow(side / 1.05, 4) - pow((y - 0.22) / 0.55, 4))
+            let nearFace = max(0, 1 - pow(side / 1.4, 6) - pow((y - 0.22) / 0.55, 4))
             return (Shape.point(turn: turn, y: y), Shape.normal(turn: turn, slope: slope), 1 - 0.72 * min(nearFace * 2, 1))
         })
         blob.addChildNode(face)
