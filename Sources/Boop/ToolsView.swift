@@ -39,8 +39,10 @@ private struct MirrorSwitch<Content: View>: View {
 
     var body: some View {
         if mirror.isOn {
-            MirrorView(session: mirror.session)
-                .background { ZStack { Color.white.opacity(0.08); ProgressView().controlSize(.small) } } // until the camera has woken up
+            ZStack {
+                Color.white.opacity(0.08)
+                if let picture = mirror.picture { MirrorView(picture: picture) } else { ProgressView().controlSize(.small) } // until the camera has woken up
+            }
                 .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                 .overlay(alignment: .topTrailing) {
                     Button(action: mirror.turnOff) { Image(systemName: "xmark").font(.system(size: 11, weight: .bold)) }

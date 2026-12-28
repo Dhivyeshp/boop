@@ -95,6 +95,14 @@ jobs:
           grep -q "on after 2 s: true, height 3" mirror.log
           grep -q "after turning the page: false, height 1" mirror.log
           grep -q "after closing: false" mirror.log
+      - name: The mirror has a picture every time it is opened
+        run: |
+          BOOP_CAMERA=1 .build/debug/Boop --demo tools > camera.log & demo=$!
+          for _ in $(seq 80); do grep -q "test: done" camera.log && break; sleep 0.5; done
+          kill $demo
+          cat camera.log
+          [ "$(grep -c "picture true.*problem none" camera.log)" = 6 ]
+          grep -qxF "Camera test: without a camera on false, problem No camera found" camera.log
       - name: The keyboard goes back without the notch blinking
         run: |
           open -a TextEdit README.md; sleep 3

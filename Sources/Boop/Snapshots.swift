@@ -1,4 +1,5 @@
 #if DEBUG
+import AVFoundation
 import BoopCore
 import SceneKit
 import SwiftUI
@@ -452,6 +453,40 @@ enum Snapshots {
 
     /// Shows the open notch on screen over a busy background until the process is stopped. Glass needs the
     /// real screen to be judged, because the blur is made by the window server.
+    /// The mirror gets a picture every time, not only the first. The screen stands in for a camera, which test Macs don't have.
+    private static func tryCamera(_ model: NotchModel) {
+        /// From 0, all the same, to 1. Without a picture there is only dark glass here.
+        func contrast() async -> Double {
+            let screen = NSScreen.main?.frame ?? .zero, file = FileManager.default.temporaryDirectory.appendingPathComponent("mirror.png")
+            _ = await Shell.run("/usr/sbin/screencapture", ["-x", "-R\(Int(screen.midX) - 180),70,120,120", file.path])
+            guard let data = try? Data(contentsOf: file), let image = NSBitmapImageRep(data: data) else { return -1 }
+            var lights: [CGFloat] = []
+            for x in stride(from: 0, to: image.pixelsWide, by: 3) {
+                for y in stride(from: 0, to: image.pixelsHigh, by: 3) { lights.append(image.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB)?.brightnessComponent ?? 0) }
+            }
+            return Double((lights.max() ?? 0) - (lights.min() ?? 0))
+        }
+        Task { @MainActor in
+            func pause(_ seconds: Double) async { try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000)) }
+            let mirror = model.tools.mirror
+            await pause(1)
+            for (round, rest) in [1.5, 0, 0.05, 0.3, 1.5, 0].enumerated() {
+                mirror.setSample { AVCaptureScreenInput(displayID: CGMainDisplayID()) }
+                await pause(3)
+                let seen = await contrast()
+                print("Camera test \(round + 1): picture \(seen > 0.3) (\(String(format: "%.2f", seen))), problem \(mirror.problem ?? "none")")
+                fflush(stdout)
+                mirror.turnOff()
+                await pause(rest)
+            }
+            mirror.setSample { nil }
+            await pause(1)
+            print("Camera test: without a camera on \(mirror.isOn), problem \(mirror.problem ?? "none")")
+            print("Camera test: done")
+            fflush(stdout)
+        }
+    }
+
     /// The mirror stays on once it is, and goes off with the page or the notch.
     private static func tryMirror(_ model: NotchModel) {
         Task { @MainActor in
@@ -505,6 +540,7 @@ enum Snapshots {
         if page == .music, !isClosed { tryMusic() }
         if ProcessInfo.processInfo.environment["BOOP_STALLS"] != nil { measureStalls(model) }
         if ProcessInfo.processInfo.environment["BOOP_MIRROR"] != nil { tryMirror(model) }
+        if ProcessInfo.processInfo.environment["BOOP_CAMERA"] != nil { tryCamera(model) }
         if ProcessInfo.processInfo.environment["BOOP_KEYS"] != nil { tryKeyboard(panel) }
         else if page == .chat { tryChat(model, in: panel) }
         if page == .notes { tryNotes(model, in: panel) }
