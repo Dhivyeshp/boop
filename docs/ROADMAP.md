@@ -44,7 +44,8 @@ The part no other notch app has: Boop is a little character who lives in the not
 - [ ] Keyboard shortcut to open the notch
 - [x] Choose which display Boop lives on, or all of them
 - [x] Respect Reduce Motion, Reduce Transparency and Increase Contrast
-- [ ] VoiceOver through every page
+- [x] A name for every control, checked in each build
+- [ ] A walk through every page with VoiceOver itself
 - [ ] Translations
 - [ ] Signed and notarized builds
 - [x] Automatic updates
