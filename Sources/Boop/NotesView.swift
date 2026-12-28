@@ -57,6 +57,7 @@ struct NotesView: View {
         TextEditor(text: Binding(get: { notes.book.current.text }, set: notes.write))
             .font(.system(size: 13))
             .scrollContentBackground(.hidden)
+            .scrollIndicators(.never)
             .focused($isFocused)
             .overlay(alignment: .topLeading) {
                 if notes.book.current.text.isEmpty {
