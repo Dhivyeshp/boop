@@ -340,7 +340,21 @@ enum Snapshots {
                 print("- resized: \(name)")
                 continue
             }
-            let changed = stride(from: 0, to: a.1.count, by: 4).filter { i in (0..<4).contains { abs(Int(a.1[i + $0]) - Int(b.1[i + $0])) > 12 } }.count
+            // Most pictures are the same to the last byte, and plain pointers keep the rest quick in a debug build.
+            guard a.1 != b.1 else { continue }
+            var changed = 0
+            a.1.withUnsafeBufferPointer { a in
+                b.1.withUnsafeBufferPointer { b in
+                    var i = 0
+                    while i < a.count {
+                        if a[i] != b[i] || a[i + 1] != b[i + 1] || a[i + 2] != b[i + 2] || a[i + 3] != b[i + 3] {
+                            let most = max(abs(Int(a[i]) - Int(b[i])), abs(Int(a[i + 1]) - Int(b[i + 1])), abs(Int(a[i + 2]) - Int(b[i + 2])), abs(Int(a[i + 3]) - Int(b[i + 3])))
+                            if most > 12 { changed += 1 }
+                        }
+                        i += 4
+                    }
+                }
+            }
             let share = Double(changed) / Double(a.1.count / 4) * 100
             if share > 0.05 { print("- changed: \(name), \(String(format: "%.1f", share))%") }
         }
