@@ -145,11 +145,19 @@ final class NotchModel: ObservableObject {
         }
         time.onChange = { [weak self] in self?.timerChanged() }
         time.onRing = { [weak self] in self?.rang($0, isReminder: $1) }
+        levelKeys.onKey = { [weak self] key, fine in self?.pressed(key, fine: fine) ?? false }
+
+        powerWatch = face.$power.sink { [weak self] in
+            self?.clipboard.setInterval($0.clipboardInterval)
+            self?.alerts.setSaving($0 != .pluggedIn)
+        }
         face.start()
         notes.start()
         updateFace()
         if Settings.hasSeenWelcome { music.start() }
         batteryMonitor.start()
+        alerts.start()
+        updater.start()
         volumeMonitor.start()
         if Settings.keepsClips { clipboard.start() }
         if Settings.replacesPopUps { levelKeys.start(askForPermission: false) }
@@ -250,6 +258,22 @@ final class NotchModel: ObservableObject {
     }
 
     /// Without a real notch, the face would sit on top of the menu bar all day.
+    /// Brings everything in line after a setting changed. Doing it twice is harmless.
+    func settingsChanged() {
+        objectWillChange.send()
+        alerts.sync()
+        clipboard.save()
+        calendar.refresh()
+        updateFace()
+        onSettings?()
+    }
+
+    /// Something from another app or a script.
+    func show(_ notice: OutsideNotice) {
+        let isKnown = NSImage(systemSymbolName: notice.symbol, accessibilityDescription: nil) != nil
+        flash(.notice(symbol: isKnown ? notice.symbol : "bell.fill", text: notice.text), for: notice.seconds)
+    }
+
     private func updateFace() {
         arbiter.hasFace = showsFace && geometry.hasNotch
         refreshActivity()
