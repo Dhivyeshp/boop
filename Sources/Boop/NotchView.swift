@@ -70,6 +70,7 @@ struct NotchView: View {
             // Always there, only hidden: building it at the moment of opening held up the first frames.
             ExpandedView(model: model, music: model.music, clipboard: model.clipboard)
                 .frame(width: expanded.width, height: expanded.height)
+                .compositingGroup() // fades as one picture, not piece by piece
                 .scaleEffect(model.isExpanded ? 1 : 0.94, anchor: .top)
                 .opacity(model.isExpanded ? 1 : 0)
                 .animation(model.isExpanded ? Motion.contentsIn : Motion.contentsOut, value: model.isExpanded)
