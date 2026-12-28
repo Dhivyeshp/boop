@@ -66,7 +66,7 @@ struct NotchView: View {
                                flare: model.isExpanded ? 12 : 5, radius: model.isExpanded ? 26 : 10)
         ZStack(alignment: .top) {
             shape.fill(.black)
-            Backdrop(shape: shape, music: model.music, size: expanded, isVisible: model.isExpanded)
+            Backdrop(shape: shape, music: model.music, page: model.page, size: expanded, isVisible: model.isExpanded)
             // Always there, only hidden: building it at the moment of opening held up the first frames.
             ExpandedView(model: model, music: model.music, clipboard: model.clipboard)
                 .frame(width: expanded.width, height: expanded.height)
@@ -92,17 +92,26 @@ struct NotchView: View {
     }
 }
 
-/// A wash of the cover's color rising from the bottom, and a thin edge. The top stays
+/// A wash of the page's color, the cover's for music, rising from the bottom, and a thin edge. The top stays
 /// pure black so it can't be told apart from the real notch.
 private struct Backdrop: View {
     let shape: NotchShape
     @ObservedObject var music: MusicMonitor
+    let page: Page
     let size: CGSize
     let isVisible: Bool
 
+    private var tint: Color {
+        switch page {
+        case .music: return music.tint.opacity(music.artwork == nil ? 0.08 : 0.34)
+        case .timer: return .orange.opacity(0.22)
+        case .clips: return .white.opacity(0.08)
+        }
+    }
+
     var body: some View {
         ZStack(alignment: .top) {
-            RadialGradient(colors: [music.tint.opacity(music.artwork == nil ? 0.08 : 0.34), .clear],
+            RadialGradient(colors: [tint, .clear],
                            center: UnitPoint(x: 0.18, y: 1.1), startRadius: 0, endRadius: size.width * 0.7)
                 .mask(LinearGradient(stops: [.init(color: .clear, location: 0.2), .init(color: .black, location: 0.6)],
                                      startPoint: .top, endPoint: .bottom))
@@ -111,7 +120,7 @@ private struct Backdrop: View {
                                         startPoint: .top, endPoint: .bottom), lineWidth: 1.5)
         }
         .opacity(isVisible ? 1 : 0)
-        .animation(.easeInOut(duration: 0.5), value: music.tint)
+        .animation(.easeInOut(duration: 0.5), value: tint)
         .allowsHitTesting(false)
     }
 }
