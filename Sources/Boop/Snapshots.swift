@@ -77,6 +77,8 @@ enum Snapshots {
         let size = NotchGeometry.expandedSize
         panel.setFrame(CGRect(x: screen.midX - size.width / 2, y: screen.maxY - size.height, width: size.width, height: size.height), display: true)
         panel.orderFrontRegardless()
+        print("Reduce Transparency: \(NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency)")
+        fflush(stdout)
         NSApplication.shared.run()
     }
 

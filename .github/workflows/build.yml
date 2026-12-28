@@ -11,6 +11,11 @@ jobs:
       - run: swift run Boop --snapshots build/snapshots
       - name: Photograph the open notch on a real screen
         run: |
+          # Runners have transparency reduced, which Boop respects by turning the glass off.
+          defaults read com.apple.universalaccess reduceTransparency || true
+          sudo defaults write com.apple.universalaccess reduceTransparency -bool false || true
+          defaults write com.apple.universalaccess reduceTransparency -bool false || true
+          defaults read com.apple.universalaccess reduceTransparency || true
           for page in music timer clips; do
             .build/debug/Boop --demo $page & demo=$!
             sleep 3
