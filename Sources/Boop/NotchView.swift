@@ -54,14 +54,8 @@ private enum Motion {
 struct NotchView: View {
     @ObservedObject var model: NotchModel
 
-    private var expandedSize: CGSize {
-        // Room for the flares and the bounce inside the window.
-        let full = NotchGeometry.expandedSize
-        return CGSize(width: full.width - 32, height: full.height - (model.event == nil ? 42 : 12))
-    }
-
     var body: some View {
-        let expanded = expandedSize
+        let expanded = model.openSize
         let shape = NotchShape(size: model.isExpanded ? expanded : model.geometry.closedSize(for: model.activity),
                                flare: model.isExpanded ? 12 : 5, radius: model.isExpanded ? 26 : 10)
         ZStack(alignment: .top) {

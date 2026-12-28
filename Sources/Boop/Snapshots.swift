@@ -85,7 +85,7 @@ enum Snapshots {
         back.orderFrontRegardless()
         let panel = NotchPanel()
         panel.contentView = NSHostingView(rootView: NotchView(model: model))
-        let size = NotchGeometry.expandedSize
+        let size = NotchGeometry.windowSize
         panel.setFrame(CGRect(x: screen.midX - size.width / 2, y: screen.maxY - size.height, width: size.width, height: size.height), display: true)
         panel.orderFrontRegardless()
         print("Reduce Transparency: \(NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency)")
@@ -133,7 +133,7 @@ enum Snapshots {
 
     /// A real window rather than ImageRenderer, which leaves scroll views blank.
     private static func makeWindow(_ model: NotchModel) -> (NSWindow, NSView) {
-        let size = NotchGeometry.expandedSize
+        let size = NotchGeometry.windowSize
         let view = NSHostingView(rootView: NotchView(model: model)
             .frame(width: size.width, height: size.height)
             .background(Color(red: 0.55, green: 0.65, blue: 0.85)))

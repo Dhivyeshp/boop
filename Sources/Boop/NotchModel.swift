@@ -96,6 +96,8 @@ final class NotchModel: ObservableObject {
         }
     }
 
+    var openSize: CGSize { NotchGeometry.openSize(hasEvent: event != nil) }
+
     /// Moves by one page; false at either end.
     func turnPage(by step: Int) -> Bool {
         guard let next = Page(rawValue: page.rawValue + step) else { return false }

@@ -6,7 +6,15 @@ import Foundation
 /// Where the notch is and how big the black shape should be.
 /// Coordinates are AppKit's: the origin is at the bottom left.
 public struct NotchGeometry: Equatable, Sendable {
-    public static let expandedSize = CGSize(width: 520, height: 200)
+    /// The window is always this big: the tallest open notch, with room for the flares and the bounce.
+    public static let windowSize = CGSize(width: 576, height: 340)
+
+    /// - Parameters:
+    ///   - isTall: for pages with a lot to read
+    ///   - hasEvent: whether there is a line for the next event at the bottom
+    public static func openSize(isTall: Bool = false, hasEvent: Bool = false) -> CGSize {
+        CGSize(width: windowSize.width - 32, height: 158 + (isTall ? 130 : 0) + (hasEvent ? 30 : 0))
+    }
 
     public let screen: CGRect
     public let notch: CGSize
@@ -48,8 +56,9 @@ public struct NotchGeometry: Equatable, Sendable {
         return Self.contains(frame(for: size).insetBy(dx: -margin, dy: -margin), point)
     }
 
-    public func isOverExpanded(_ point: CGPoint) -> Bool {
-        Self.contains(frame(for: Self.expandedSize).insetBy(dx: -10, dy: -10), point)
+    /// Whether the pointer is on the open notch, or close enough not to have left on purpose.
+    public func isOverOpen(_ point: CGPoint, size: CGSize) -> Bool {
+        Self.contains(frame(for: size).insetBy(dx: -26, dy: -30), point)
     }
 
     /// Like `CGRect.contains`, but the far edges count: a pointer pushed

@@ -53,4 +53,17 @@ final class NotchTests: XCTestCase {
         arbiter.isMusicPlaying = false
         XCTAssertEqual(arbiter.current(at: now.addingTimeInterval(3)), .none)
     }
+
+    func testEveryOpenSizeFitsTheWindow() {
+        let tallest = NotchGeometry.openSize(isTall: true, hasEvent: true)
+        XCTAssertLessThan(tallest.width, NotchGeometry.windowSize.width)
+        XCTAssertLessThan(tallest.height, NotchGeometry.windowSize.height)
+    }
+
+    func testOnlyATallPageReachesFarDown() {
+        let geometry = NotchGeometry(screen: CGRect(x: 0, y: 0, width: 1512, height: 982), topInset: 32, leftWidth: 663, rightWidth: 664)
+        let low = CGPoint(x: 756, y: 982 - 250)
+        XCTAssertTrue(geometry.isOverOpen(low, size: NotchGeometry.openSize(isTall: true)))
+        XCTAssertFalse(geometry.isOverOpen(low, size: NotchGeometry.openSize()))
+    }
 }

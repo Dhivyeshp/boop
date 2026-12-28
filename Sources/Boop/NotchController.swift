@@ -45,6 +45,8 @@ final class NotchController {
     private var dragCountAtPress = 0
     private var isDraggingFiles = false
     private var leaveTimer: Timer?
+    /// The open notch as it was when the pointer was last on it. A page that is less tall doesn't close it.
+    private var hoveredSize = CGSize.zero
     private var pendingOpen: Task<Void, Never>?
 
     init() {
@@ -84,7 +86,7 @@ final class NotchController {
 
     private func place() {
         model.geometry = Self.currentGeometry()
-        panel.setFrame(model.geometry.frame(for: NotchGeometry.expandedSize), display: true)
+        panel.setFrame(model.geometry.frame(for: NotchGeometry.windowSize), display: true)
     }
 
     private var isOverClosed: Bool {
@@ -129,7 +131,7 @@ final class NotchController {
 
     /// Lets Boop follow the pointer. Closed, the face is left of the camera; open, it is in the middle.
     private func lookAtPointer() {
-        let shape = model.geometry.frame(for: model.isExpanded ? NotchGeometry.expandedSize
+        let shape = model.geometry.frame(for: model.isExpanded ? model.openSize
                                                                 : model.geometry.closedSize(for: model.activity))
         let eyes = CGPoint(x: model.isExpanded ? shape.midX : shape.minX + 19, y: shape.midY)
         model.face.look(at: NSEvent.mouseLocation, from: eyes)
@@ -171,6 +173,7 @@ final class NotchController {
     private func open() {
         if isDraggingFiles { model.page = .clips }
         model.isExpanded = true
+        hoveredSize = model.openSize
         panel.ignoresMouseEvents = false
         NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
         leaveTimer = Timer.scheduledTimer(withTimeInterval: 0.05, repeats: true) { [weak self] _ in
@@ -180,9 +183,11 @@ final class NotchController {
 
     private func closeIfPointerLeft() {
         lookAtPointer()
+        let pointer = NSEvent.mouseLocation
+        if model.geometry.isOverOpen(pointer, size: model.openSize) { hoveredSize = model.openSize }
         // Stay open while a button is held: the progress bar may be mid-drag.
         guard model.isExpanded, NSEvent.pressedMouseButtons == 0,
-              !model.geometry.isOverExpanded(NSEvent.mouseLocation) else { return }
+              !model.geometry.isOverOpen(pointer, size: hoveredSize) else { return }
         leaveTimer?.invalidate()
         leaveTimer = nil
         panel.ignoresMouseEvents = true
