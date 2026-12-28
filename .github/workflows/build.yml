@@ -131,6 +131,21 @@ jobs:
           open "boop://show?text=Hello+from+a+script&symbol=hammer.fill&seconds=10"; sleep 2
           screencapture -x build/first/message.png
           pgrep -x Boop
+      - name: Opening Boop again shows the settings
+        run: |
+          cat > windows.swift <<'SWIFT'
+          import CoreGraphics
+          let all = CGWindowListCopyWindowInfo(.optionOnScreenOnly, kCGNullWindowID) as? [[String: Any]] ?? []
+          for window in all where window[kCGWindowOwnerName as String] as? String == "Boop" {
+              let bounds = window[kCGWindowBounds as String] as? [String: Double] ?? [:]
+              print("\(Int(bounds["Width"] ?? 0))x\(Int(bounds["Height"] ?? 0))")
+          }
+          SWIFT
+          swiftc windows.swift -o windows
+          ./windows | grep -qx 640x560 && { echo "The settings were open already"; exit 1; }
+          open build/Boop.app; sleep 3
+          screencapture -x build/first/settings.png
+          ./windows | tee /dev/stderr | grep -qx 640x560
       - run: ditto -c -k --keepParent build/Boop.app Boop.zip && mv build/Boop.dmg .
       - name: An old Boop replaces itself with the latest release
         env:
