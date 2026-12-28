@@ -70,7 +70,9 @@ final class ClipboardMonitor: ObservableObject {
     func clear() { history.clear() }
 
     func removeMissingFiles() {
-        history.removeMissingFiles { FileManager.default.fileExists(atPath: $0.path) }
+        var kept = history
+        kept.removeMissingFiles { FileManager.default.fileExists(atPath: $0.path) }
+        if kept.clips.count != history.clips.count { history = kept }
     }
 
     #if DEBUG

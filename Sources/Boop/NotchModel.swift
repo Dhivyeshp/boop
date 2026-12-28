@@ -12,9 +12,16 @@ final class NotchModel: ObservableObject {
     @Published var geometry: NotchGeometry
     @Published var isExpanded = false {
         didSet {
-            guard isExpanded && !oldValue else { return }
-            calendar.refresh()
-            clipboard.removeMissingFiles()
+            guard isExpanded != oldValue else { return }
+            if isExpanded {
+                calendar.refresh()
+            } else {
+                // Checking files can stall on a sleeping disk, so not while opening.
+                Task { [weak self] in
+                    try? await Task.sleep(nanoseconds: 600_000_000)
+                    self?.clipboard.removeMissingFiles()
+                }
+            }
         }
     }
     @Published var page: Page = .music
@@ -53,7 +60,9 @@ final class NotchModel: ObservableObject {
         volumeMonitor.onHeadphones = { [weak self] name in
             self?.flash(.headphones(name: name), for: 3)
         }
-        calendar.onChange = { [weak self] in self?.event = $0 }
+        calendar.onChange = { [weak self] event in
+            if self?.event != event { self?.event = event }
+        }
         levelKeys.onKey = { [weak self] key, fine in self?.pressed(key, fine: fine) ?? false }
 
         music.start()
