@@ -59,7 +59,7 @@ struct NotchView: View {
         let shape = NotchShape(size: model.isExpanded ? expanded : model.geometry.closedSize(for: model.activity),
                                flare: model.isExpanded ? 12 : 5, radius: model.isExpanded ? 26 : 10)
         ZStack(alignment: .top) {
-            Backdrop(shape: shape, music: model.music, page: model.page, size: expanded, isVisible: model.isExpanded)
+            Backdrop(shape: shape, music: model.music, page: model.page, size: expanded, isVisible: model.isExpanded, theme: Settings.theme)
             // Always there, only hidden: building it at the moment of opening held up the first frames.
             ExpandedView(model: model, music: model.music, clipboard: model.clipboard)
                 .frame(width: expanded.width, height: expanded.height)
@@ -95,12 +95,20 @@ private struct Backdrop: View {
     let page: Page
     let size: CGSize
     let isVisible: Bool
-    @Environment(\.accessibilityReduceTransparency) private var isOpaque
+    let theme: Theme
+    @Environment(\.accessibilityReduceTransparency) private var isReduced
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    private var isOpaque: Bool { isReduced || theme == .black || contrast == .increased }
+    /// An outline that is seen at a glance, for those who asked for more contrast.
+    private var edge: Double { contrast == .increased ? 1 : 0.5 }
 
     private var tint: Color {
         switch page {
         case .music: return music.tint.opacity(music.artwork == nil ? 0.06 : 0.2)
         case .timer, .clips, .notes, .chat, .boop: return .white.opacity(0.07)
+        if theme == .album { return music.tint.opacity(music.artwork == nil ? 0.08 : 0.42) }
+        if theme == .black { return .clear }
         }
     }
 
@@ -126,7 +134,7 @@ private struct Backdrop: View {
                     .frame(width: size.width, height: size.height)
                     .animation(.easeInOut(duration: 0.5), value: tint)
                 shape.stroke(LinearGradient(stops: [.init(color: .clear, location: 0.1), .init(color: .white.opacity(0.18), location: 0.4),
-                                                    .init(color: .white.opacity(0.5), location: 0.8)],
+                                                    .init(color: .white.opacity(edge), location: 0.8)],
                                             startPoint: .top, endPoint: .bottom), lineWidth: 1.6)
             }
             .opacity(isVisible ? 1 : 0)
