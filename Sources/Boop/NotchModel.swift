@@ -147,6 +147,15 @@ final class NotchModel: ObservableObject {
         tools.say = { [weak self] in self?.flash(.notice(symbol: $0, text: $1), for: 4) }
         alerts.say = tools.say
         updater.onFind = { [weak self] in self?.flash(.notice(symbol: "sparkles", text: "Boop \($0.version) is out"), for: 6) }
+        updater.isQuiet = { [weak self] in
+            guard let self, Settings.hasSeenWelcome else { return false }
+            return QuietMoment(idle: Alerts.idle, isNotchOpen: self.isExpanded, isTiming: self.time.isBusy, isKeepingAwake: self.keepAwake.isOn, hasDraft: !self.chat.draft.isEmpty)
+                .isQuiet(after: Settings.updateStillness)
+        }
+        if Settings.updatedQuietly {
+            Settings.updatedQuietly = false
+            flash(.notice(symbol: "sparkles", text: "Updated to Boop \(Updater.current)"), for: 6)
+        }
         alerts.onDownload = { [weak self] in
             self?.arbiter.download = $0
             self?.refreshActivity()

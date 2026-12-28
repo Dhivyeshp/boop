@@ -33,6 +33,9 @@ final class TimeModel: ObservableObject {
     /// The timers without the one that belongs to the focus session.
     var timers: [TimerShelf.Item] { shelf.items.filter { $0.id != focusTimer } }
 
+    /// Something is being timed, or waits to be continued.
+    var isBusy: Bool { !shelf.items.isEmpty || focus != nil || watch.isRunning || watch.elapsed(at: Date()) > 0 }
+
     // MARK: Timers
 
     func start(minutes: Int) {

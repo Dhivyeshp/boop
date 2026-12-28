@@ -1,5 +1,9 @@
 # What's new
 
+## 0.5.1
+
+- Boop can install updates by itself, while you're away and no timer runs. Switch it on in Settings > General
+
 ## 0.5.0
 
 - Make the notch yours, in Settings > Look: any color for it, any accent color, rounder or squarer corners, darker or clearer glass

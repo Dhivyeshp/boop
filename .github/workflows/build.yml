@@ -188,6 +188,33 @@ jobs:
           sleep 4
           echo "Now at $now, latest is $latest"
           [ "$now" = "$latest" ] && codesign --verify --deep --strict "$app" && pgrep -x Boop
+      - name: And does it unasked, but only when that is switched on
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [[ "$(curl -s -o /dev/null -w '%{http_code}' https://api.github.com/repos/$GITHUB_REPOSITORY/releases/latest)" =~ ^(403|429)$ ]]; then
+            echo "::warning::GitHub is turning this address away for now, so updating wasn't tried"; exit 0
+          fi
+          app=/Applications/Boop.app
+          latest=$(gh release view --json tagName -q '.tagName[1:]')
+          version() { plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist" || true; }
+          old() {
+            pkill -x Boop || true; sleep 1; rm -rf "$app"; ditto build/Boop.app "$app"
+            plutil -replace CFBundleShortVersionString -string 0.0.1 "$app/Contents/Info.plist"
+            codesign --force --sign - "$app"
+            defaults write app.boop.Boop hasSeenWelcome -bool true
+            defaults write app.boop.Boop updateCheckedAt -float 0
+            defaults write app.boop.Boop updateStillness -float 3
+            defaults write app.boop.Boop installsUpdates -bool $1
+            open "$app"
+          }
+          old false; sleep 20
+          echo "Switched off: $(version)"; [ "$(version)" = 0.0.1 ]
+          old true
+          for _ in $(seq 60); do [ "$(version)" = "$latest" ] && break; sleep 1; done
+          sleep 4
+          echo "Switched on: $(version), latest is $latest"
+          [ "$(version)" = "$latest" ] && codesign --verify --deep --strict "$app" && pgrep -x Boop
       - uses: actions/upload-artifact@v4
         with:
           name: Boop

@@ -21,7 +21,7 @@ A macOS app that turns the MacBook notch into something useful. Hover over it an
 - **Tools**: a mirror, a color picker, the weather, processor, memory and network at a glance, and your Shortcuts
 - **Keep the Mac awake** from the menu or the tools, until you turn it off or the battery runs low
 - **Messages from scripts**: `open "boop://show?text=Build+done"`. See [docs/SCRIPTS.md](docs/SCRIPTS.md)
-- **Your way**: three themes and sizes, pages in any order, a quiet mode, and it updates itself when you say so
+- **Your way**: three themes and sizes, pages in any order, a quiet mode, and it updates itself when you say so, or by itself if you like
 - **For everyone**: every control has a name for VoiceOver, and Boop follows Reduce Motion, Reduce Transparency and Increase Contrast
 - Works on Macs without a notch too: push the pointer against the top center of the screen
 

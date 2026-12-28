@@ -100,13 +100,16 @@ final class Alerts {
         if Settings.alertsKeyboard, let now { say?("keyboard", now) }
     }
 
+    /// How long there was no event of any kind from the keyboard, pointer or trackpad.
+    static var idle: TimeInterval {
+        CGEventType(rawValue: ~0).map { CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: $0) } ?? 0
+    }
+
     private func minutePassed() {
         minutes += 1
         if minutes % 15 == 1 { onQuarterHour?() }
         let kinds = Set(Settings.breaks.compactMap { BreakReminders.Kind(rawValue: $0) })
-        // Any kind of event at all.
-        let idle = CGEventType(rawValue: ~0).map { CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: $0) } ?? 0
-        if let kind = breaks.tick(60, idle: idle, on: kinds) { say?(kind.symbol, kind.text) }
+        if let kind = breaks.tick(60, idle: Self.idle, on: kinds) { say?(kind.symbol, kind.text) }
     }
 }
 

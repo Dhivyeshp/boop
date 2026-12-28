@@ -13,7 +13,10 @@ final class Updater: ObservableObject {
     @Published private(set) var release: Release?
     /// Called once for each new version.
     var onFind: ((Release) -> Void)?
+    /// Whether nobody would notice Boop closing and opening again right now.
+    var isQuiet: () -> Bool = { false }
     private var timer: Timer?
+    private var waiting: Timer?
 
     static var current: String { Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.0.0" }
 
@@ -44,6 +47,25 @@ final class Updater: ObservableObject {
         release = latest
         state = .idle
         if isNews { onFind?(latest) }
+        installWhenQuiet()
+    }
+
+    /// Waits for a quiet moment and installs what was found, if that is wanted. After a failure it waits for the next daily look.
+    func installWhenQuiet() {
+        waiting?.invalidate()
+        waiting = nil
+        guard Settings.installsUpdates, Settings.checksForUpdates, release != nil else { return }
+        let timer = Timer(timeInterval: min(60, Settings.updateStillness), repeats: true) { [weak self] _ in
+            Task { @MainActor in
+                guard let self, self.waiting != nil, self.isQuiet() else { return }
+                self.waiting?.invalidate()
+                self.waiting = nil
+                self.install(quietly: true)
+            }
+        }
+        timer.tolerance = timer.timeInterval / 4
+        RunLoop.main.add(timer, forMode: .common)
+        waiting = timer
     }
 
     static func latest() async -> Release? {
@@ -61,23 +83,30 @@ final class Updater: ObservableObject {
     }
     #endif
 
-    func install() {
+    /// `quietly` is without being asked: it opens no pages, and gives way when someone comes back during the download.
+    func install(quietly: Bool = false) {
         guard let release, state != .installing else { return }
         let app = Bundle.main.bundleURL
         // Opened straight from the download, macOS runs a copy from a hidden place that can't be replaced.
         guard app.pathExtension == "app", !app.path.contains("/AppTranslocation/"), FileManager.default.isWritableFile(atPath: app.deletingLastPathComponent().path) else {
-            NSWorkspace.shared.open(release.page)
+            if quietly { state = .failed("Move Boop to Applications so it can update itself") } else { NSWorkspace.shared.open(release.page) }
             return
         }
         state = .installing
         Task {
             do {
                 let new = try await Self.download(release)
+                if quietly, !(Settings.installsUpdates && isQuiet()) {
+                    state = .idle
+                    return installWhenQuiet()
+                }
                 guard (try? FileManager.default.replaceItemAt(app, withItemAt: new)) != nil else {
                     // macOS can keep apps from being changed, even by themselves.
+                    if quietly { throw Problem.notAllowed }
                     NSWorkspace.shared.open(release.page)
                     throw Problem.replacing
                 }
+                Settings.updatedQuietly = quietly
                 Self.reopen(app)
             } catch {
                 state = .failed((error as? Problem)?.rawValue ?? error.localizedDescription)
@@ -89,6 +118,7 @@ final class Updater: ObservableObject {
         case download = "The download didn't finish"
         case digest = "The download was not what GitHub published"
         case replacing = "macOS didn't allow it. Download it from the page that just opened"
+        case notAllowed = "macOS didn't allow it. Click Update to try again"
         case contents = "The download doesn't hold a sound copy of Boop"
     }
 
@@ -110,7 +140,7 @@ final class Updater: ObservableObject {
     private static func reopen(_ app: URL) {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/bin/sh")
-        process.arguments = ["-c", "while kill -0 \"$1\" 2>/dev/null; do sleep 0.2; done; open \"$2\"", "sh", "\(ProcessInfo.processInfo.processIdentifier)", app.path]
+        process.arguments = ["-c", "while kill -0 \"$1\" 2>/dev/null; do sleep 0.2; done; open -g \"$2\"", "sh", "\(ProcessInfo.processInfo.processIdentifier)", app.path]
         guard (try? process.run()) != nil else { return }
         NSApp.terminate(nil)
     }
@@ -118,5 +148,10 @@ final class Updater: ObservableObject {
 
 extension Settings {
     @Stored("checksForUpdates") static var checksForUpdates = true
+    @Stored("installsUpdates") static var installsUpdates = false
+    /// Seconds without the keyboard or pointer before Boop updates by itself.
+    @Stored("updateStillness") static var updateStillness = 300.0
+    /// The last update came without being asked for, and hasn't been mentioned yet.
+    @Stored("updatedQuietly") static var updatedQuietly = false
     @Stored("updateCheckedAt") static var updateCheckedAt = 0.0
 }

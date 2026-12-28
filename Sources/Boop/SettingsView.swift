@@ -222,16 +222,28 @@ private struct GeneralSettings: View {
             ChoiceRow(title: "Boop lives on", options: DisplayChoice.allCases.map { ($0, $0.title) }, value: Settings.display) { Settings.display = $0; model.settingsChanged() }
         }
         Card(title: "Updates") {
-            SwitchRow(title: "Look for updates", detail: "Asks GitHub once a day. Nothing is installed until you say so.", isOn: Settings.checksForUpdates) { Settings.checksForUpdates = $0; model.settingsChanged() }
+            SwitchRow(title: "Look for updates", detail: "Asks GitHub once a day.", isOn: Settings.checksForUpdates) { Settings.checksForUpdates = $0; updater.installWhenQuiet(); model.settingsChanged() }
+            if Settings.checksForUpdates {
+                SwitchRow(title: "Install updates by itself", detail: installing, isOn: Settings.installsUpdates) { Settings.installsUpdates = $0; updater.installWhenQuiet(); model.settingsChanged() }
+            }
             Row(title: updater.release.map { "Boop \($0.version) is out" } ?? "You have \(Updater.current)", detail: status) {
                 if let release = updater.release {
                     Button("What's new") { NSWorkspace.shared.open(release.page) }
-                    Button("Update", action: updater.install).disabled(updater.state == .installing)
+                    Button("Update") { updater.install() }.disabled(updater.state == .installing)
                 } else {
                     Button("Check now") { Task { await updater.check() } }.disabled(updater.state == .checking)
                 }
             }
         }
+    }
+
+    /// Says what a restart costs with the settings as they are.
+    private var installing: String {
+        guard Settings.installsUpdates else { return "Nothing is installed until you say so." }
+        var text = "While you're away and no timer runs. Boop closes and opens again."
+        if Settings.keepsClips, !Settings.storesClips { text += " Copied things are forgotten unless you keep them after quitting." }
+        if Settings.replacesPopUps { text += " macOS may ask again to let Boop replace the pop-ups." }
+        return text
     }
 
     private var status: String? {
