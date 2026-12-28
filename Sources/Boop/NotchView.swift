@@ -108,6 +108,7 @@ private struct Backdrop: View {
         case .music: return music.tint.opacity(music.artwork == nil ? 0.08 : 0.34)
         case .timer: return .orange.opacity(0.22)
         case .clips: return .white.opacity(0.08)
+        case .boop: return .pink.opacity(0.26)
         }
     }
 
@@ -246,6 +247,7 @@ private struct ExpandedView: View {
                 tab(.music, "music.note", "Now playing")
                 tab(.timer, "timer", "Timer")
                 tab(.clips, "doc.on.clipboard", "Copied")
+                tab(.boop, "face.smiling", "Boop")
                 Spacer()
                 if model.page == .clips && !clipboard.history.clips.isEmpty {
                     Button(action: clipboard.clear) { icon("trash") }
@@ -320,6 +322,7 @@ private extension ExpandedView {
         case .music: PlayerView(music: music, isVisible: model.isExpanded && model.page == .music)
         case .timer: TimerView(model: model)
         case .clips: ClipsView(clipboard: clipboard) { model.setKeepsClips(true) }
+        case .boop: BoopPage(face: model.face, isVisible: model.isExpanded && model.page == .boop)
         }
     }
 

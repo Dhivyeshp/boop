@@ -6,7 +6,7 @@ import Foundation
 /// Where the notch is and how big the black shape should be.
 /// Coordinates are AppKit's: the origin is at the bottom left.
 public struct NotchGeometry: Equatable, Sendable {
-    public static let expandedSize = CGSize(width: 480, height: 200)
+    public static let expandedSize = CGSize(width: 520, height: 200)
 
     public let screen: CGRect
     public let notch: CGSize

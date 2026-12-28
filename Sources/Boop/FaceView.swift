@@ -105,6 +105,27 @@ private struct Squint: Shape {
     }
 }
 
+/// Boop up close, waiting to be booped.
+struct BoopPage: View {
+    @ObservedObject var face: FaceModel
+    let isVisible: Bool
+
+    var body: some View {
+        VStack(spacing: 10) {
+            Button(action: face.boop) {
+                FaceView(face: face, size: 66, isVisible: isVisible).padding(.horizontal, 30).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help("Boop")
+            HStack(spacing: 6) {
+                Text(face.mood.line).foregroundStyle(.white)
+                if face.boops > 0 { Text("\(face.boops) \(face.boops == 1 ? "boop" : "boops")").foregroundStyle(.secondary).monospacedDigit() }
+            }
+            .font(.system(size: 11, weight: .medium, design: .rounded))
+        }
+    }
+}
+
 /// Two letters that drift while Boop sleeps.
 struct SnoreView: View {
     @Environment(\.accessibilityReduceMotion) private var isStill

@@ -3,7 +3,7 @@ import BoopCore
 
 /// The sections of the open notch.
 enum Page: Int, CaseIterable {
-    case music, timer, clips
+    case music, timer, clips, boop
 }
 
 /// Everything the notch shows. Views read it; monitors feed it.
