@@ -341,6 +341,7 @@ private struct TimeSettings: View {
         HStack(spacing: 8) {
             Text(shown).font(.system(size: 12)).monospacedDigit().foregroundStyle(.white.opacity(0.7))
             Stepper(title, value: Binding(get: { value }, set: { set($0); model.objectWillChange.send(); time.objectWillChange.send() }), in: range, step: step).labelsHidden()
+                .accessibilityLabel(title).accessibilityValue(shown)
         }
     }
 }

@@ -172,6 +172,8 @@ struct Choices: View {
         }
         .toggleStyle(.switch)
         .controlSize(.small)
+        .accessibilityLabel(title)
+        .accessibilityHint(detail)
         .padding(.vertical, 9)
     }
 }
