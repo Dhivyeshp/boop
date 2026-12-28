@@ -3,7 +3,7 @@ import BoopCore
 
 /// The sections of the open notch.
 enum Page: Int, CaseIterable {
-    case music, timer, clips, boop
+    case music, timer, clips, chat, boop
 }
 
 /// Everything the notch shows. Views read it; monitors feed it.
@@ -28,6 +28,7 @@ final class NotchModel: ObservableObject {
         }
     }
     @Published var page: Page = .music
+    @Published private(set) var hasChat = false
     @Published var isDropTarget = false
     @Published private(set) var activity: Activity = .none
     @Published private(set) var battery: BatteryState?
@@ -37,6 +38,7 @@ final class NotchModel: ObservableObject {
     let music = MusicMonitor()
     let clipboard = ClipboardMonitor()
     let face = FaceModel()
+    let chat = ChatModel()
     private let batteryMonitor = BatteryMonitor()
     private let volumeMonitor = VolumeMonitor()
     private let calendar = CalendarMonitor()
@@ -47,6 +49,7 @@ final class NotchModel: ObservableObject {
 
     init(geometry: NotchGeometry) {
         self.geometry = geometry
+        chat.onEmptyChange = { [weak self] isEmpty in self?.hasChat = !isEmpty }
     }
 
     func start() {
@@ -75,6 +78,7 @@ final class NotchModel: ObservableObject {
         }
         levelKeys.onKey = { [weak self] key, fine in self?.pressed(key, fine: fine) ?? false }
 
+        chat.start()
         face.start()
         updateFace()
         music.start()
@@ -96,7 +100,13 @@ final class NotchModel: ObservableObject {
         }
     }
 
-    var openSize: CGSize { NotchGeometry.openSize(hasEvent: event != nil) }
+    /// The chat grows once there is something to read.
+    var openSize: CGSize { NotchGeometry.openSize(isTall: page == .chat && hasChat, hasEvent: event != nil) }
+
+    /// The room below the tabs, without the line for the next event.
+    func height(of page: Page) -> CGFloat {
+        NotchGeometry.openSize(isTall: page == .chat && hasChat).height - geometry.notch.height - 24
+    }
 
     /// Moves by one page; false at either end.
     func turnPage(by step: Int) -> Bool {

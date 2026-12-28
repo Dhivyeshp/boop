@@ -84,6 +84,7 @@ struct NotchView: View {
         .animation(Motion.activity, value: model.activity)
         .animation(Motion.activity, value: model.event == nil)
         .animation(.spring(response: 0.36, dampingFraction: 0.86), value: model.page)
+        .animation(.spring(response: 0.36, dampingFraction: 0.86), value: model.hasChat)
     }
 }
 
@@ -102,6 +103,7 @@ private struct Backdrop: View {
         case .music: return music.tint.opacity(music.artwork == nil ? 0.08 : 0.34)
         case .timer: return .orange.opacity(0.22)
         case .clips: return .white.opacity(0.08)
+        case .chat: return .teal.opacity(0.24)
         case .boop: return .pink.opacity(0.26)
         }
     }
@@ -238,10 +240,11 @@ private struct ExpandedView: View {
 
     var body: some View {
         VStack(spacing: 8) {
-            HStack(spacing: 4) { // either side of the camera
+            HStack(spacing: 2) { // either side of the camera
                 tab(.music, "music.note", "Now playing")
                 tab(.timer, "timer", "Timer")
                 tab(.clips, "doc.on.clipboard", "Copied")
+                tab(.chat, "bubble.left", "Ask Claude")
                 tab(.boop, "face.smiling", "Boop")
                 Spacer()
                 if model.page == .clips && !clipboard.history.clips.isEmpty {
@@ -250,6 +253,13 @@ private struct ExpandedView: View {
                         .foregroundStyle(.secondary)
                         .help("Clear")
                         .accessibilityLabel("Clear")
+                }
+                if model.page == .chat && model.hasChat {
+                    Button(action: model.chat.clear) { icon("square.and.pencil") }
+                        .buttonStyle(.plain)
+                        .foregroundStyle(.secondary)
+                        .help("New chat")
+                        .accessibilityLabel("New chat")
                 }
                 if let battery = model.battery {
                     Label("\(battery.percent)%", systemImage: battery.isPluggedIn ? "bolt.fill" : "battery.75")
@@ -263,10 +273,10 @@ private struct ExpandedView: View {
             GeometryReader { proxy in
                 // Side by side, sliding under the notch's outline. The gap keeps neighbors out of sight.
                 let step = proxy.size.width + Self.margin * 2
-                HStack(spacing: Self.margin * 2) {
+                HStack(alignment: .top, spacing: Self.margin * 2) {
                     ForEach(Page.allCases, id: \.self) { page in
                         content(of: page)
-                            .frame(width: proxy.size.width, height: proxy.size.height)
+                            .frame(width: proxy.size.width, height: model.height(of: page))
                             .opacity(page == model.page ? 1 : 0)
                             .allowsHitTesting(page == model.page)
                             .accessibilityHidden(page != model.page)
@@ -317,6 +327,7 @@ private extension ExpandedView {
         case .music: PlayerView(music: music, isVisible: model.isExpanded && model.page == .music)
         case .timer: TimerView(model: model)
         case .clips: ClipsView(clipboard: clipboard) { model.setKeepsClips(true) }
+        case .chat: ChatView(chat: model.chat)
         case .boop: BoopPage(face: model.face, isVisible: model.isExpanded && model.page == .boop)
         }
     }
