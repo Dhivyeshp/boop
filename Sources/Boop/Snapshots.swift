@@ -542,8 +542,8 @@ enum Snapshots {
         // Halfway lids, for the blink on the website.
         for coat in Coat.allCases {
             let character = CharacterScene(Outfit(coat: coat))
-            for step in 0...6 {
-                character.show(openness: 1 - Double(step) / 6 * 0.94)
+            for step in 0...12 {
+                character.show(openness: 1 - Double(step) / 12 * 0.94)
                 save(character, as: "blink-\(coat.rawValue)-\(step)")
             }
         }
