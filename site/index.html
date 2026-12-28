@@ -4,75 +4,89 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Boop for Mac</title>
-<meta name="claude:search" content="Landing page for Boop, a free Mac app that puts a small animated character in the MacBook notch. Visitors play with a working copy of the notch, read what the app does, download it and follow the install steps. Bright pink page with a black notch hanging from the top edge.">
+<meta name="claude:search" content="Landing page for Boop, a free Mac app that puts a small animated character in the MacBook notch. Visitors play with a working copy of the notch, read what the app does, download it and follow the install steps. Dark frosted-glass page over a muted wallpaper of dunes, with the notch hanging from the top edge.">
 <meta name="description" content="Boop is a little face in your MacBook's notch. It plays your music, keeps time, holds your files and dances. Free for macOS 13 and later.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16'/%3E%3Cg fill='none' stroke='%23fff' stroke-width='6' stroke-linecap='round'%3E%3Cpath d='M20 22v12M44 22v12M25 44q7 6 14 0'/%3E%3C/g%3E%3C/svg%3E">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600&display=swap">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#ff86ad,#4a1029);--ink:light-dark(#22060f,#ffe3ec);--deep:light-dark(#ff6a99,#380a1e);--pop:light-dark(#ffe55c,#ffd84a);--on-pop:#22060f}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root{color-scheme:dark;--ink:#f1f3f5;--soft:#b3bac3;--glass:#ffffff12;--edge:#ffffff24}
 *{box-sizing:border-box;min-width:0}
-html{scroll-behavior:smooth}
-body{margin:0;background:var(--bg);color:var(--ink);font:400 17px/1.55 Fredoka,ui-rounded,"SF Pro Rounded",system-ui,sans-serif;overflow-x:clip}
+html{scroll-behavior:smooth;background:#0c0f13}
+body{margin:0;background:#0c0f13;color:var(--ink);font:400 17px/1.55 -apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,"Segoe UI",system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
 h1,h2,h3,p,ol,ul,dl,dd{margin:0}ol,ul{padding:0;list-style:none}
-h1,h2{font-weight:600;line-height:1.05;text-wrap:balance}h1{font-size:clamp(38px,6vw,52px)}h2{font-size:clamp(32px,4.4vw,44px)}h3{font-weight:600;font-size:21px;line-height:1.25}
-a{color:inherit}:focus-visible{outline:3px solid var(--pop);outline-offset:3px}
+h1,h2{font-weight:600;line-height:1.08;letter-spacing:-.022em;text-wrap:balance}h1{font-size:clamp(36px,5.6vw,52px)}h2{font-size:clamp(30px,3.6vw,38px)}h3,dt{font-weight:600;font-size:17px;line-height:1.35}
+a{color:inherit}:focus-visible{outline:2px solid #fff;outline-offset:3px}
 button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
-.band{padding-block:clamp(48px,7vw,88px);padding-inline:max(5vw,16px)}.in{max-width:1080px;margin:auto}
+.band{position:relative;padding:clamp(20px,3vw,32px) max(5vw,16px)}.in{max-width:1080px;margin:auto}
+.glass{background:linear-gradient(150deg,#ffffff1c,#ffffff0a 45%,#ffffff12);border:1px solid var(--edge);border-top-color:#ffffff4d;border-radius:28px;-webkit-backdrop-filter:blur(34px) saturate(1.3);backdrop-filter:blur(34px) saturate(1.3);box-shadow:0 30px 60px -30px #000a;padding:clamp(24px,4vw,48px)}
+.wall{position:absolute;inset:0 0 auto;width:100%;height:1500px;z-index:-1}body{position:relative;z-index:0}
 
-.bar{position:absolute;inset:0 0 auto;display:flex;justify-content:space-between;padding:0 20px;font-weight:500;font-size:15px}
+.bar{position:absolute;inset:0 0 auto;display:flex;justify-content:space-between;padding:0 20px;font-size:14px;font-weight:500}
 .bar span{display:flex;gap:4px}.bar a{padding:10px;text-decoration:none}.bar a:hover{text-decoration:underline}
-.hero{position:relative;text-align:center;padding-bottom:clamp(48px,7vw,80px)}
-.notch{position:relative;width:min(560px,calc(100vw - 44px));height:262px;margin:0 auto;background:#000 radial-gradient(90% 90% at 18% 112%,var(--glow,#ff5c8a66),transparent);color:#fff;border-radius:0 0 34px 34px;box-shadow:0 26px 50px -18px #0007;text-align:left;transition:--glow .4s}
+.hero{position:relative;text-align:center;padding-bottom:clamp(56px,8vw,96px)}
+.notch{position:relative;width:min(560px,calc(100vw - 44px));height:262px;margin:0 auto;color:#fff;text-align:left}
+.notch>.back{position:absolute;inset:0;border-radius:0 0 34px 34px;background:radial-gradient(90% 90% at 18% 112%,var(--glow,#ffffff1c),transparent),linear-gradient(#000 18%,#0000008a 52%,#00000052);-webkit-backdrop-filter:blur(26px) saturate(1.4);backdrop-filter:blur(26px) saturate(1.4);box-shadow:0 30px 60px -20px #000b}
+.notch>.back::after{content:"";position:absolute;inset:0;border-radius:inherit;border:1.2px solid #ffffff80;border-top:0;-webkit-mask:linear-gradient(transparent 25%,#000);mask:linear-gradient(transparent 25%,#000)}
 .notch::before,.notch::after{content:"";position:absolute;top:0;width:14px;height:14px;background:radial-gradient(circle at 0 100%,transparent 13.5px,#000 14px)}
 .notch::before{right:100%}.notch::after{left:100%;transform:scaleX(-1)}
-.tabs{display:flex;gap:2px;padding:4px 14px}
+.tabs{position:relative;display:flex;gap:2px;padding:4px 14px}
 .tabs button{width:44px;height:44px;border-radius:22px;display:grid;place-items:center;opacity:.6}
-.tabs button[aria-selected=true]{opacity:1;background:#ffffff26;box-shadow:inset 0 0 0 1px #ffffff40}
-.tabs i{margin-left:auto;align-self:center;font-style:normal;font-size:14px;opacity:.65}
-.pane{position:absolute;inset:52px 22px 18px;display:grid;align-items:center}
-.pane[hidden]{display:none}
-svg{display:block}.ic{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.tabs button[aria-selected=true]{opacity:1;background:linear-gradient(150deg,#ffffff38,#ffffff12);box-shadow:inset 0 0 0 1px #ffffff3d}
+.tabs i{margin-left:auto;align-self:center;font-style:normal;font-size:13px;opacity:.65}
+.pane{position:absolute;inset:52px 22px 18px;display:grid;align-items:center}.pane[hidden]{display:none}
+svg{display:block}.ic{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .face{fill:none;stroke:currentColor;stroke-width:9.5;stroke-linecap:round;stroke-linejoin:round;overflow:visible}
-#boop{justify-items:center;align-content:center;gap:4px;text-align:center;font-weight:500;font-size:15px}
-#boop button svg{width:195px;height:130px}#boop button:active svg{transform:scale(1.2,.7)}#boop svg{transform-origin:50% 100%;transition:transform .35s cubic-bezier(.3,2.4,.5,1)}
-#eyes{transition:transform .25s ease-out}
-.lid{transform-origin:0 -5px}
+#boop{justify-items:center;align-content:center;gap:6px;text-align:center;font-size:14px;font-weight:500}
+#boop button svg{width:180px;height:120px;transform-origin:50% 100%;transition:transform .35s cubic-bezier(.3,2.2,.5,1)}#boop button:active svg{transform:scale(1.2,.7)}
+#eyes{transition:transform .25s ease-out}.lid{transform-origin:0 -5px}
 #music{grid-template-columns:120px 1fr;gap:18px}
-.cover{aspect-ratio:1;border-radius:16px;background:linear-gradient(135deg,#ff9b3d,#c44bd6);display:grid;place-items:center;color:#fff}.cover svg{width:74%}
-.playing .cover svg{animation:dance 1.1s ease-in-out infinite}
-@keyframes dance{0%,100%{transform:rotate(-9deg)}25%,75%{transform:translateY(-9px)}50%{transform:rotate(9deg)}}
-.dim{opacity:.65;font-size:14px}.line{height:5px;border-radius:3px;background:#fff3;margin:10px 0 8px;overflow:hidden}.line b{display:block;height:100%;width:38%;background:#ff9b6b}
+.cover{aspect-ratio:1;border-radius:14px;background:linear-gradient(140deg,#8fa3b5,#4d5a6e 60%,#2e3644);display:grid;place-items:center;color:#fff;box-shadow:inset 0 0 0 1px #ffffff2e}.cover svg{width:70%}
+.playing .cover svg,.dance{animation:dance 1.1s ease-in-out infinite}
+@keyframes dance{0%,100%{transform:rotate(-9deg)}25%,75%{transform:translateY(-12%)}50%{transform:rotate(9deg)}}
+.dim{opacity:.65;font-size:14px}.line{height:4px;border-radius:2px;background:#fff3;margin:10px 0 8px;overflow:hidden}.line b{display:block;height:100%;width:38%;background:#fff}
 .row{display:flex;gap:10px;align-items:center}
-.round{width:44px;height:44px;border-radius:50%;background:#ffffff24;display:grid;place-items:center}.round.go{background:#fff;color:#000}
-#timer{justify-items:center;align-content:center;gap:12px}#clock{font-size:58px;font-weight:500;line-height:1;font-variant-numeric:tabular-nums;color:#ffb04a}
-.pill{min-height:44px;padding:0 18px;border-radius:22px;background:#ffffff24;font-weight:500}
-#clips ul{display:flex;gap:10px;overflow-x:auto;padding-bottom:4px}#clips li{flex:none;width:122px;height:122px;border-radius:16px;background:#ffffff1f;box-shadow:inset 0 0 0 1px #ffffff2e;padding:11px;font-size:14px;line-height:1.35;overflow:hidden}
-#ask a{display:flex;align-items:center;justify-content:space-between;height:52px;padding:0 5px 0 20px;border-radius:26px;background:#ffffff24;box-shadow:inset 0 0 0 1px #ffffff40;text-decoration:none}#ask{align-content:center;gap:10px;text-align:center}
-.hero>div:last-child{padding:clamp(36px,5vw,56px) 16px 0;display:grid;gap:18px;justify-items:center}
-.lead{max-width:34em;font-size:19px;text-wrap:pretty}
-.get{display:inline-flex;align-items:center;gap:10px;min-height:58px;padding:0 30px;border-radius:29px;background:var(--pop);color:var(--on-pop);font-weight:600;font-size:20px;text-decoration:none;box-shadow:0 5px 0 #22060f;transition:transform .1s,box-shadow .1s}
-.get:hover{transform:translateY(2px);box-shadow:0 3px 0 #22060f}.get:active{transform:translateY(5px);box-shadow:none}
-.small{font-size:15px}
+.round{width:44px;height:44px;border-radius:50%;display:grid;place-items:center}.round.go{background:#fff;color:#000}
+#timer{justify-items:center;align-content:center;gap:12px}#clock{font-size:54px;font-weight:500;line-height:1;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.pill{min-height:44px;padding:0 18px;border-radius:22px;background:#ffffff1f;box-shadow:inset 0 0 0 1px #ffffff2e;font-weight:500;font-size:15px}
+#clips ul{display:flex;gap:10px;overflow-x:auto;padding-bottom:4px}#clips li{flex:none;width:122px;height:122px;border-radius:14px;background:#ffffff1a;box-shadow:inset 0 0 0 1px #ffffff2e;padding:11px;font-size:13px;line-height:1.4;overflow:hidden}
+#ask{align-content:center;gap:10px;text-align:center}#ask a{display:flex;align-items:center;justify-content:space-between;height:52px;padding:0 4px 0 20px;border-radius:26px;background:#ffffff1f;box-shadow:inset 0 0 0 1px #ffffff3d;text-decoration:none;text-align:left;font-size:15px}
+.hero>div:last-child{padding:clamp(40px,6vw,68px) 16px 0;display:grid;gap:18px;justify-items:center}
+.lead{max-width:33em;font-size:19px;color:#dfe4e9;text-wrap:pretty}
+.get{display:inline-flex;align-items:center;gap:10px;min-height:52px;padding:0 26px;border-radius:26px;background:#fff;color:#0c0f13;font-weight:600;text-decoration:none;box-shadow:0 14px 30px -12px #000a}.get:hover{background:#e6eaee}
+.small{font-size:14px;color:#cdd4db}
 
-.moods{background:#000;color:#fff}.moods ul{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:36px 20px;margin-top:44px;text-align:center}
-.moods .face{width:120px;height:80px;margin:0 auto 14px}.moods li:nth-child(3n+1) .face{color:#ff86ad}.moods li:nth-child(3n) .face{color:#ffe55c}.moods p{font-size:15px;line-height:1.4;opacity:.75}
+.live{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:32px 56px;align-items:center}.live p{margin-top:12px}.live p,dd,.moods p,.install p,.private li{color:var(--soft)}
+.live ul{display:grid;gap:14px}.live li{display:grid;justify-items:center;gap:8px;font-size:14px;color:var(--soft)}
+.shut{width:min(330px,100%);height:38px;background:#000;border-radius:0 0 13px 13px;display:flex;justify-content:space-between;align-items:center;padding:0 16px;color:#fff;font-weight:600;font-size:14px;font-variant-numeric:tabular-nums}
+.shut .face{width:36px;height:24px;margin:0 -5px}.shut .cover{width:24px;border-radius:6px}
+.ring{width:20px;height:20px;transform:rotate(-90deg);fill:none;stroke-width:3;stroke-linecap:round}.ring circle+circle{stroke-dasharray:50.3;animation:drain 12s linear infinite}@keyframes drain{from{stroke-dashoffset:0}to{stroke-dashoffset:50.3}}
+.cell{position:relative;width:42px;height:21px;border-radius:7px;background:#34c75947;overflow:hidden;display:grid;place-items:center;font-size:13px}.cell b{position:absolute;inset:0 auto 0 0;width:82%;background:#34c759cc;animation:fill 5s ease-out infinite}.cell span{position:relative}@keyframes fill{0%{width:0}25%,100%{width:82%}}
+.swing{transform-origin:50% 0;animation:swing 4s infinite}@keyframes swing{0%,20%,100%{transform:none}3%{transform:rotate(20deg)}7%{transform:rotate(-15deg)}11%{transform:rotate(9deg)}15%{transform:rotate(-4deg)}}
 
-.does dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:34px 48px;margin-top:40px}.does dt{font-weight:600;font-size:21px;margin-bottom:4px}
-.install{background:var(--deep)}.install ol{counter-reset:s;display:grid;gap:26px;margin-top:36px;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));column-gap:56px}
-.install li{counter-increment:s;display:grid;grid-template-columns:44px 1fr;gap:18px}.install li::before{content:counter(s);width:44px;height:44px;border-radius:50%;background:#000;color:#fff;display:grid;place-items:center;font-weight:600;font-size:20px}
-.private{background:var(--pop);color:var(--on-pop)}.private .in{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:24px 56px}.private li+li{margin-top:12px}
-footer{background:#000;color:#fff;padding:30px max(5vw,16px);display:flex;flex-wrap:wrap;gap:8px 28px;justify-content:space-between;align-items:center;font-size:15px}
-footer a{padding:10px 0}
-@media(max-width:860px){.bar{display:none}}
-@media(max-width:420px){.tabs{padding-inline:8px}.tabs i{display:none}#music{grid-template-columns:92px 1fr}#boop button svg{width:165px;height:110px}}
+.moods ul{display:grid;grid-template-columns:repeat(auto-fit,minmax(136px,1fr));gap:32px 18px;margin-top:36px;text-align:center}.moods .face{width:102px;height:68px;margin:0 auto 12px}.moods p{font-size:14px;line-height:1.4}
+.does dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:28px 44px;margin-top:32px}dt{margin-bottom:3px}dd{font-size:16px}
+.install ol{counter-reset:s;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:26px 52px;margin-top:32px}
+.install li{counter-increment:s;display:grid;grid-template-columns:36px 1fr;gap:16px}.install li::before{content:counter(s);width:36px;height:36px;border-radius:50%;background:#ffffff1f;box-shadow:inset 0 0 0 1px #ffffff3d;display:grid;place-items:center;font-weight:600;font-size:16px}
+.private .in{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:24px 56px}.private li+li{margin-top:10px}
+footer{padding:36px max(5vw,16px);display:flex;flex-wrap:wrap;gap:8px 28px;justify-content:space-between;align-items:center;font-size:14px;color:var(--soft);max-width:1200px;margin:auto}footer a{padding:12px 0}
+@media(max-width:860px){.bar{display:none}.live{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:420px){.tabs{padding-inline:8px}.tabs i{display:none}#music{grid-template-columns:92px 1fr}#boop button svg{width:156px;height:104px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 </style>
 </head>
 <body>
+<svg class="wall" viewBox="0 0 1200 1500" preserveAspectRatio="xMidYMin slice" aria-hidden="true">
+<defs><linearGradient id="g0" x2="0" y2="1"><stop stop-color="#33424f"/><stop offset=".5" stop-color="#8a8f95"/><stop offset="1" stop-color="#b3a593"/></linearGradient>
+<linearGradient id="g1" x2="1" y2="1"><stop stop-color="#8a8078"/><stop offset="1" stop-color="#4d5058"/></linearGradient><linearGradient id="g2" x2="1" y2="1"><stop stop-color="#3b434d"/><stop offset="1" stop-color="#5d5a5a"/></linearGradient>
+<linearGradient id="g3" x2="1" y2="1"><stop stop-color="#363a42"/><stop offset="1" stop-color="#1f262e"/></linearGradient><linearGradient id="g4" x2="1" y2="1"><stop stop-color="#1a2129"/><stop offset="1" stop-color="#262b33"/></linearGradient>
+<linearGradient id="g5" x2="0" y2="1"><stop stop-color="#0c0f13" stop-opacity="0"/><stop offset="1" stop-color="#0c0f13"/></linearGradient></defs>
+<path fill="url(#g0)" d="M0 0h1200v700H0z"/><circle cx="905" cy="215" r="58" fill="#e6ddd0" opacity=".75"/>
+<path fill="url(#g1)" d="M0 330C190 250 330 235 520 300s360 90 680-40v500H0z"/>
+<path fill="url(#g2)" d="M0 430c230 60 390-60 640-40s330 130 560 70v500H0z"/><path fill="#2d343d" opacity=".5" d="M640 390c-90 90-250 150-640 170V430c230 60 390-60 640-40z"/>
+<path fill="url(#g3)" d="M0 640c260-120 470-90 690-10s360 60 510-40v700H0z"/><path fill="url(#g4)" d="M0 860c330-40 520-150 780-120s330 110 420 80v700H0z"/>
+<path fill="#0c0f13" opacity=".34" d="M0 0h1200v1500H0z"/><path fill="url(#g5)" d="M0 560h1200v945H0z"/></svg>
 <header class="hero">
   <nav class="bar" aria-label="Main"><span><a href="#top"><b>Boop</b></a><a href="#does">What it does</a></span><span><a href="#install">Install</a><a href="#private">Privacy</a></span></nav>
-  <div class="notch" id="top">
+  <div class="notch" id="top"><div class="back"></div>
     <div class="tabs" role="tablist" aria-label="Pages of the notch"></div>
     <div class="pane" id="boop" role="tabpanel"><button id="nose" aria-label="Boop Boop"></button><span id="says" aria-live="polite">Boop me</span></div>
     <div class="pane" id="music" role="tabpanel" hidden>
@@ -81,41 +95,44 @@ footer a{padding:10px 0}
         <button class="round go" id="play" aria-label="Play or pause"></button></div>
     </div>
     <div class="pane" id="timer" role="tabpanel" hidden><div id="clock">25:00</div><div class="row"><button class="pill" id="run">Start</button><button class="pill" id="more">+1 min</button></div></div>
-    <div class="pane" id="clips" role="tabpanel" hidden><ul tabindex="0" aria-label="Copied things"><li>Bring the charger and the blue notebook on Friday</li><li style="background:linear-gradient(150deg,#ffb35c,#d6479b 60%,#5b3bb5)"></li><li>example.com/ trip-ideas</li><li>holiday-plans.pdf</li></ul></div>
+    <div class="pane" id="clips" role="tabpanel" hidden><ul tabindex="0" aria-label="Copied things"><li>Bring the charger and the blue notebook on Friday</li><li style="background:linear-gradient(150deg,#a9b4bd,#7a7f88 55%,#3f4650)"></li><li>example.com/ trip-ideas</li><li>holiday-plans.pdf</li></ul></div>
     <div class="pane" id="ask" role="tabpanel" hidden><a href="https://claude.ai/new?q=How%20do%20I%20type%20an%20emoji%20on%20a%20Mac%3F" target="_blank" rel="noopener">How do I type an emoji on a Mac?<span class="round go"><svg class="ic" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg></span></a><span class="dim">Opens in your browser, with your own Claude account</span></div>
   </div>
   <div>
     <h1>Boop lives in your MacBook's notch</h1>
-    <p class="lead">A little face that plays your music, keeps time, holds on to your files and dances when a good song is on. Try the one up there, then take it home.</p>
+    <p class="lead">Music, timers, files and your next event, one hover away, kept by a small face that reacts to what your Mac is doing. Try the one above.</p>
     <a class="get" href="https://github.com/Dhivyeshp/boop/releases/latest/download/Boop.zip"><svg class="ic" viewBox="0 0 24 24"><path d="M12 4v11M7 10.500l5 5 5-5M5 20h14"/></svg>Download for Mac</a>
     <p class="small">Free. macOS 13 or later, Apple silicon and Intel. <a href="#install">macOS asks you to confirm it once.</a></p>
   </div>
 </header>
 
-<section class="band moods"><div class="in"><h2>It has moods</h2><ul id="moods"></ul></div></section>
+<section class="band"><div class="in glass live"><div><h2>Always up to something</h2><p>When you're not hovering, only what matters now shows beside the camera. With nothing going on, Boop looks around, hops, yawns and dozes off.</p></div>
+<ul id="shut"></ul></div></section>
 
-<section class="band does" id="does"><div class="in"><h2>And it's handy</h2>
+<section class="band moods"><div class="in glass"><h2>Reacts to your Mac</h2><ul id="moods"></ul></div></section>
+
+<section class="band does" id="does"><div class="in glass"><h2>What it does</h2>
 <dl>
   <div><dt>Now playing</dt><dd>Apple Music and Spotify, with the cover, the buttons and a progress bar you can drag. The glass takes on the cover's colors.</dd></div>
   <div><dt>Volume and brightness</dt><dd>Shown quietly beside the camera, in place of the big macOS pop-ups.</dd></div>
   <div><dt>Copied things</dt><dd>Your last 20 texts, links, pictures and files. Click to copy again, or drag them out.</dd></div>
   <div><dt>A place for files</dt><dd>Drop files on the notch and pick them up later. Boop only remembers where they are.</dd></div>
   <div><dt>Timer</dt><dd>Counts down beside the camera, so you can keep working.</dd></div>
-  <div><dt>Your next event</dt><dd>One line from your calendar, with the minutes left until it starts.</dd></div>
+  <div><dt>Your next event</dt><dd>One line from your calendar, and a heads-up ten minutes before it starts.</dd></div>
   <div><dt>Ask Claude</dt><dd>Type a question in the notch and it opens in your browser, with your own account.</dd></div>
   <div><dt>Small alerts</dt><dd>Headphones connecting, charging, and a nudge when the battery runs low.</dd></div>
-  <div><dt>No notch? Fine</dt><dd>On other Macs, push the pointer against the top center of the screen.</dd></div>
+  <div><dt>Macs without a notch</dt><dd>Push the pointer against the top center of the screen.</dd></div>
 </dl></div></section>
 
-<section class="band install" id="install"><div class="in"><h2>Getting it to open</h2>
+<section class="band install" id="install"><div class="in glass"><h2>Installing it</h2>
 <ol>
   <li><div><h3>Move Boop to Applications</h3><p>Open the downloaded zip, then drag Boop into your Applications folder and open it.</p></div></li>
   <li><div><h3>macOS will stop it. Click Done</h3><p>Boop hasn't been checked by Apple, which takes a paid developer account, so macOS can't say who made it.</p></div></li>
   <li><div><h3>Choose Open Anyway</h3><p>Go to System Settings, Privacy &amp; Security, scroll down to Security and click Open Anyway next to Boop. You only do this once per download.</p></div></li>
-  <li><div><h3>Say hi</h3><p>Boop shows you around and explains each permission before macOS asks. To remove it, quit Boop from the menu bar and drag it to the Trash.</p></div></li>
+  <li><div><h3>Follow the short tour</h3><p>Boop shows you around and explains each permission before macOS asks. To remove it, quit Boop from the menu bar and drag it to the Trash.</p></div></li>
 </ol></div></section>
 
-<section class="band private" id="private"><div class="in"><h2>What it sees stays on your Mac</h2>
+<section class="band private" id="private"><div class="in glass"><h2>What it sees stays on your Mac</h2>
 <ul><li>No account, no tracking, no ads.</li><li>The only thing Boop fetches is Spotify's cover picture.</li><li>Copied things live in memory and are gone when Boop quits. Whatever a password manager marks as private is skipped.</li><li>Your calendar is read on your Mac and goes nowhere.</li><li>A question for Claude goes to your browser, and only when you send it.</li></ul></div></section>
 
 <footer><span>Boop, a small app for the notch</span><a href="#top">Back to the top</a></footer>
@@ -135,10 +152,16 @@ const face=(m,id='')=>`<svg class="face" viewBox="-75 -50 150 100" aria-hidden="
 $('moods').innerHTML=[['awake','Awake','Blinks and watches your pointer'],['grooving','Grooving','A song is playing'],['happy','Happy','Your Mac is charging'],['proud','Proud','A timer just finished'],['tired','Tired','The battery is low'],['asleep','Asleep','You have been away a while']]
  .map(([m,n,w])=>`<li>${face(m)}<h3>${n}</h3><p>${w}</p></li>`).join('');
 
+const shut=(l,r,w)=>`<li><div class="shut">${l}${r}</div>${w}</li>`;
+$('shut').innerHTML=shut('<div class="cover"></div>',`<div class="dance">${face('grooving')}</div>`,'Dancing to a song')
+ +shut('<svg class="ring" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8" stroke="#ffffff38"/><circle cx="10" cy="10" r="8" stroke="#fff"/></svg>','<span>17:42</span>','Counting down')
+ +shut(`<svg class="ic swing" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M8 3v4M16 3v4"/></svg>`,'<span>8 min</span>','An event is coming up')
+ +shut(face('happy'),'<div class="cell"><b></b><span>82</span></div>','Plugged in');
+
 // the notch
 const ic=d=>`<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
-const tabs=[['boop','Boop','<circle cx="12" cy="12" r="9"/><path d="M9 9v1.500M15 9v1.500M8.500 14.500q3.500 3 7 0"/>','#ff5c8a66'],['music','Now playing','<path d="M9 18V5l11-2v13"/><circle cx="6.500" cy="18" r="2.500"/><circle cx="17.500" cy="16" r="2.500"/>','#ff7a3d66'],
- ['timer','Timer','<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M10 2h4"/>','#ff9d0055'],['clips','Copied things','<rect x="5" y="4" width="14" height="17" rx="3"/><path d="M9 4h6M9 11h6M9 15h4"/>','#ffffff2a'],['ask','Ask Claude','<path d="M4 6a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-6l-5 4v-4a3 3 0 0 1-2-3z"/>','#25b5b066']];
+const tabs=[['boop','Boop','<circle cx="12" cy="12" r="9"/><path d="M9 9v1.500M15 9v1.500M8.500 14.500q3.500 3 7 0"/>','#ffffff1c'],['music','Now playing','<path d="M9 18V5l11-2v13"/><circle cx="6.500" cy="18" r="2.500"/><circle cx="17.500" cy="16" r="2.500"/>','#9fb6cc40'],
+ ['timer','Timer','<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M10 2h4"/>','#ffffff1c'],['clips','Copied things','<rect x="5" y="4" width="14" height="17" rx="3"/><path d="M9 4h6M9 11h6M9 15h4"/>','#ffffff1c'],['ask','Ask Claude','<path d="M4 6a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-6l-5 4v-4a3 3 0 0 1-2-3z"/>','#ffffff1c']];
 const bar=document.querySelector('.tabs'),notch=$('top');
 bar.innerHTML=tabs.map(([id,name,d])=>`<button role="tab" id="t-${id}" aria-controls="${id}" aria-label="${name}" title="${name}">${ic(d)}</button>`).join('')+'<i>82%</i>';
 const show=id=>{for(const [t,,,glow] of tabs){const on=t===id;$(t).hidden=!on;$('t-'+t).setAttribute('aria-selected',on);$('t-'+t).tabIndex=on?0:-1;if(on)notch.style.setProperty('--glow',glow)}};
@@ -150,7 +173,11 @@ let boops=0,back,mood='awake';
 const wear=m=>{mood=m;$('nose').innerHTML=face(m,'eyes')};wear('awake');
 $('nose').onclick=()=>{boops++;wear('booped');$('says').textContent=boops===1?'Boop!':`${boops} boops`;clearTimeout(back);back=setTimeout(()=>wear(boops%5?'awake':'happy'),700)};
 addEventListener('pointermove',e=>{const g=$('eyes');if(mood==='booped')return;const r=notch.getBoundingClientRect(),x=e.clientX-r.x-r.width/2,y=e.clientY-r.y-r.height/2,d=Math.max(160,Math.hypot(x,y));g.style.transform=`translate(${x/d*13}px,${y/d*9}px)`});
-if(!matchMedia('(prefers-reduced-motion:reduce)').matches)setInterval(()=>{if(mood!=='awake')return;for(const l of document.querySelectorAll('#eyes .lid'))l.animate([{transform:'scaleY(1)'},{transform:'scaleY(.12)'},{transform:'scaleY(1)'}],180)},3600);
+if(!matchMedia('(prefers-reduced-motion:reduce)').matches)setInterval(()=>{if(mood!=='awake')return;
+ const f=Math.random(),svg=$('nose').firstElementChild;
+ if(f<.6)for(const l of document.querySelectorAll('#eyes .lid'))l.animate([{transform:'scaleY(1)'},{transform:'scaleY(.12)'},{transform:'scaleY(1)'}],180);
+ else if(f<.75)svg.animate([{transform:'none'},{transform:'translateY(-14%)'},{transform:'scale(1.06,.92)'},{transform:'none'}],{duration:480,easing:'ease-out'});
+ else svg.animate([{transform:'none'},{transform:`rotate(${f<.88?10:-10}deg)`,offset:.2},{transform:`rotate(${f<.88?10:-10}deg)`,offset:.8},{transform:'none'}],{duration:1300,easing:'ease-in-out'})},2600);
 
 const pause='<path d="M9 6v12M15 6v12"/>',playI='<path d="M8 5l11 7-11 7z" fill="currentColor"/>';
 let on=true;const beat=()=>{$('music').classList.toggle('playing',on);$('cover').innerHTML=face(on?'grooving':'awake');$('play').innerHTML=ic(on?pause:playI)};
