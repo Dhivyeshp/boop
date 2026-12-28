@@ -2,6 +2,15 @@ import XCTest
 @testable import BoopCore
 
 final class UpcomingEventTests: XCTestCase {
+    func testJoiningOpensShortlyBefore() {
+        let start = Date(timeIntervalSince1970: 10_000)
+        let event = UpcomingEvent(title: "a", start: start, end: start.addingTimeInterval(60), isAllDay: false, call: URL(string: "https://meet.google.com/abc"))
+        XCTAssertFalse(event.isJoinable(at: start.addingTimeInterval(-700)))
+        XCTAssertTrue(event.isJoinable(at: start.addingTimeInterval(-500)))
+        XCTAssertFalse(event.isJoinable(at: start.addingTimeInterval(60)))
+        XCTAssertFalse(UpcomingEvent(title: "a", start: start, end: start, isAllDay: false).isJoinable(at: start))
+    }
+
     let now = Date(timeIntervalSince1970: 100_000)
 
     private func event(_ title: String, from: Double, to: Double, allDay: Bool = false) -> UpcomingEvent {
