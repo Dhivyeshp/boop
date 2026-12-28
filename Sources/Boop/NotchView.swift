@@ -66,6 +66,7 @@ struct NotchView: View {
                                flare: model.isExpanded ? 12 : 5, radius: model.isExpanded ? 26 : 10)
         ZStack(alignment: .top) {
             shape.fill(.black)
+            Backdrop(shape: shape, music: model.music, size: expanded, isVisible: model.isExpanded)
             // Always there, only hidden: building it at the moment of opening held up the first frames.
             ExpandedView(model: model, music: model.music, clipboard: model.clipboard)
                 .frame(width: expanded.width, height: expanded.height)
@@ -87,6 +88,30 @@ struct NotchView: View {
         .animation(Motion.activity, value: model.activity)
         .animation(Motion.activity, value: model.event == nil)
         .animation(.easeOut(duration: 0.18), value: model.page)
+    }
+}
+
+/// A wash of the cover's color rising from the bottom, and a thin edge. The top stays
+/// pure black so it can't be told apart from the real notch.
+private struct Backdrop: View {
+    let shape: NotchShape
+    @ObservedObject var music: MusicMonitor
+    let size: CGSize
+    let isVisible: Bool
+
+    var body: some View {
+        ZStack(alignment: .top) {
+            RadialGradient(colors: [music.tint.opacity(music.artwork == nil ? 0.08 : 0.34), .clear],
+                           center: UnitPoint(x: 0.18, y: 1.1), startRadius: 0, endRadius: size.width * 0.7)
+                .mask(LinearGradient(stops: [.init(color: .clear, location: 0.2), .init(color: .black, location: 0.6)],
+                                     startPoint: .top, endPoint: .bottom))
+                .frame(width: size.width, height: size.height)
+            shape.stroke(LinearGradient(stops: [.init(color: .clear, location: 0.15), .init(color: .white.opacity(0.22), location: 0.8)],
+                                        startPoint: .top, endPoint: .bottom), lineWidth: 1.5)
+        }
+        .opacity(isVisible ? 1 : 0)
+        .animation(.easeInOut(duration: 0.5), value: music.tint)
+        .allowsHitTesting(false)
     }
 }
 
@@ -122,7 +147,7 @@ private struct ClosedView: View {
     @ViewBuilder private var trailing: some View {
         switch activity {
         case .none: EmptyView()
-        case .music: EqualizerView()
+        case .music: EqualizerView(tint: music.tint)
         case let .charging(percent): Text("\(percent)%").foregroundStyle(.green).monospacedDigit()
         case let .volume(level, muted): bar(muted ? 0 : level)
         case let .brightness(level): bar(level)
@@ -145,6 +170,8 @@ private struct ClosedView: View {
 
 /// Decorative bars; they don't analyze the sound. 30 frames a second is smooth at this size and easy on the battery.
 private struct EqualizerView: View {
+    let tint: Color
+
     var body: some View {
         TimelineView(.animation(minimumInterval: 1 / 30)) { timeline in
             let time = timeline.date.timeIntervalSinceReferenceDate
@@ -155,7 +182,7 @@ private struct EqualizerView: View {
                     let wave = sin(time * (4.1 + offset * 0.7) + offset * 2.1) + sin(time * (6.3 - offset * 0.5) + offset)
                     let height = 9 + 2.75 * wave
                     let rect = CGRect(x: offset * 4.5, y: (size.height - height) / 2, width: 2.5, height: height)
-                    context.fill(Path(roundedRect: rect, cornerRadius: 1.25), with: .color(.white.opacity(0.85)))
+                    context.fill(Path(roundedRect: rect, cornerRadius: 1.25), with: .color(tint))
                 }
             }
         }
@@ -298,15 +325,21 @@ private struct PlayerView: View {
         if let song = music.song {
             HStack(spacing: 14) {
                 ArtworkView(image: music.artwork, radius: 12)
-                    .frame(width: 84, height: 84)
+                    .frame(width: 88, height: 88)
+                    .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(.white.opacity(0.12)))
+                    // The cover sinks back a little while paused.
+                    .scaleEffect(song.isPlaying ? 1 : 0.92)
+                    .opacity(song.isPlaying ? 1 : 0.7)
+                    .animation(.spring(response: 0.4, dampingFraction: 0.7), value: song.isPlaying)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(song.title).font(.system(size: 13, weight: .semibold)).lineLimit(1)
                     Text(song.artist).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1)
-                    ProgressBar(song: song, isVisible: isVisible) { music.seek(to: $0) }.id(song.trackID)
-                    HStack(spacing: 18) {
-                        button("backward.fill", "Previous", music.previous)
+                    ProgressBar(song: song, tint: music.tint, isVisible: isVisible) { music.seek(to: $0) }.id(song.trackID)
+                    HStack(spacing: 14) {
+                        button("backward.fill", "Previous", music.previous).buttonStyle(RoundButtonStyle())
                         button(song.isPlaying ? "pause.fill" : "play.fill", "Play or pause", music.playPause)
-                        button("forward.fill", "Next", music.next)
+                            .buttonStyle(RoundButtonStyle(size: 34, isProminent: true))
+                        button("forward.fill", "Next", music.next).buttonStyle(RoundButtonStyle())
                     }
                     .frame(maxWidth: .infinity)
                 }
@@ -322,15 +355,15 @@ private struct PlayerView: View {
 
     private func button(_ symbol: String, _ label: String, _ action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Image(systemName: symbol).font(.system(size: 15)).frame(width: 26, height: 24).contentShape(Rectangle())
+            Image(systemName: symbol).font(.system(size: 14, weight: .semibold))
         }
-        .buttonStyle(.plain)
         .accessibilityLabel(label)
     }
 }
 
 private struct ProgressBar: View {
     let song: NowPlaying
+    let tint: Color
     let isVisible: Bool
     let seek: (TimeInterval) -> Void
     @State private var dragged: Double?
@@ -344,7 +377,7 @@ private struct ProgressBar: View {
                 GeometryReader { proxy in
                     ZStack(alignment: .leading) {
                         Capsule().fill(.white.opacity(0.2))
-                        Capsule().fill(.white).frame(width: proxy.size.width * fraction)
+                        Capsule().fill(tint).frame(width: proxy.size.width * fraction)
                             // Glides between the once-a-second updates, but only while someone can see it.
                             .animation(dragged == nil && isVisible ? .linear(duration: 1) : nil, value: fraction)
                     }

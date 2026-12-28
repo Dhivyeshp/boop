@@ -58,6 +58,9 @@ private struct ClipTile: View {
                 }
             }
             .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(.white.opacity(isHovered ? 0.3 : 0.08)))
+            .scaleEffect(isHovered ? 1.03 : 1)
+            .animation(.spring(response: 0.25, dampingFraction: 0.7), value: isHovered)
             .contentShape(Rectangle())
             .onTapGesture {
                 copy()

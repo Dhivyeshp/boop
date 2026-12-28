@@ -10,6 +10,7 @@ enum Snapshots {
         let song = NowPlaying(player: .music, scriptOutput: "playing\nSong Title\nSome Artist\nAlbum\n214\n83", now: now)
         let event = UpcomingEvent(title: "Team catch-up", start: now.addingTimeInterval(700),
                                   end: now.addingTimeInterval(2_500), isAllDay: false)
+        let cover = NSImage(data: samplePicture())
         let closed: [(String, Activity)] = [
             ("closed-idle", .none), ("closed-music", .music), ("closed-charging", .charging(percent: 82)),
             ("closed-volume", .volume(level: 0.6, muted: false)), ("closed-brightness", .brightness(level: 0.4)),
@@ -17,10 +18,10 @@ enum Snapshots {
         ]
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         for (name, activity) in closed {
-            save(.sample(activity: activity, song: song), as: name, in: folder)
+            save(.sample(activity: activity, song: song, artwork: cover), as: name, in: folder)
         }
-        for (name, model) in [("open-empty", NotchModel.sample()), ("open-music", .sample(song: song)),
-                              ("open-event", .sample(song: song, event: event))] {
+        for (name, model) in [("open-empty", NotchModel.sample()), ("open-music", .sample(song: song, artwork: cover)),
+                              ("open-event", .sample(song: song, event: event, artwork: cover))] {
             model.isExpanded = true
             save(model, as: name, in: folder)
         }
@@ -30,18 +31,18 @@ enum Snapshots {
             .text("https://example.com/page"), .files([URL(fileURLWithPath: "/etc/hosts"), URL(fileURLWithPath: "/etc/shells")]),
         ]
         for (name, contents) in [("clips-off", nil), ("clips-empty", []), ("clips", clips)] as [(String, [Clip.Content]?)] {
-            let model = NotchModel.sample(song: song)
+            let model = NotchModel.sample(song: song, artwork: cover)
             if let contents { model.clipboard.setSample(contents) }
             model.page = .clips
             model.isExpanded = true
             save(model, as: name, in: folder)
         }
-        let dropping = NotchModel.sample(song: song)
+        let dropping = NotchModel.sample(song: song, artwork: cover)
         dropping.page = .clips
         dropping.isExpanded = true
         dropping.isDropTarget = true
         save(dropping, as: "clips-drop", in: folder)
-        saveMotion(.sample(activity: .music, song: song), in: folder)
+        saveMotion(.sample(activity: .music, song: song, artwork: cover), in: folder)
     }
 
     private static func samplePicture() -> Data {
