@@ -37,7 +37,7 @@ The part no other notch app has: Boop is a little character who lives in the not
 
 - [ ] App icon
 - [ ] Settings window: general, notch, alerts, shortcuts, about
-- [ ] Welcome tour that explains each permission before asking
+- [x] Welcome tour that explains each permission before asking
 - [ ] Keyboard shortcut to open the notch
 - [ ] Choose which display Boop lives on, or all of them
 - [ ] Respect Reduce Motion, Reduce Transparency and Increase Contrast
@@ -45,7 +45,7 @@ The part no other notch app has: Boop is a little character who lives in the not
 - [ ] Translations
 - [ ] Signed and notarized builds
 - [ ] Automatic updates
-- [ ] Universal build for Intel Macs
+- [x] Universal build for Intel Macs
 - [ ] A disk image to download
 
 ## Look and feel

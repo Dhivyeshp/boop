@@ -1,5 +1,4 @@
 import AppKit
-import ServiceManagement
 
 @main
 struct BoopApp {
@@ -29,6 +28,7 @@ struct BoopApp {
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var controller: NotchController?
+    private let welcome = WelcomeWindow()
     private var statusItem: NSStatusItem?
     private let popUpsItem = NSMenuItem(title: "Replace Volume and Brightness Pop-ups", action: #selector(togglePopUps), keyEquivalent: "")
     private let faceItem = NSMenuItem(title: "Show Boop's Face", action: #selector(toggleFace), keyEquivalent: "")
@@ -49,9 +49,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             menu.addItem(item)
         }
         menu.addItem(.separator())
+        let tour = NSMenuItem(title: "Welcome Tour", action: #selector(showWelcome), keyEquivalent: "")
+        tour.target = self
+        menu.addItem(tour)
         menu.addItem(NSMenuItem(title: "Quit Boop", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
         item.menu = menu
         statusItem = item
+        if !Settings.hasSeenWelcome { showWelcome() }
+    }
+
+    @objc private func showWelcome() {
+        guard let model = controller?.model else { return }
+        welcome.show(for: model) { model.finishWelcome() }
     }
 
     func menuNeedsUpdate(_ menu: NSMenu) {
@@ -59,7 +68,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         faceItem.state = Settings.showsFace ? .on : .off
         clipsItem.state = Settings.keepsClips ? .on : .off
         eventItem.state = Settings.showsNextEvent ? .on : .off
-        loginItem.state = SMAppService.mainApp.status == .enabled ? .on : .off
+        loginItem.state = LoginItem.isOn ? .on : .off
     }
 
     @objc private func togglePopUps() {
@@ -88,11 +97,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func toggleLogin() {
         do {
-            if SMAppService.mainApp.status == .enabled {
-                try SMAppService.mainApp.unregister()
-            } else {
-                try SMAppService.mainApp.register()
-            }
+            try LoginItem.set(!LoginItem.isOn)
         } catch {
             NSAlert(error: error).runModal()
         }

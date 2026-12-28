@@ -78,12 +78,19 @@ final class NotchModel: ObservableObject {
 
         face.start()
         updateFace()
-        music.start()
+        if Settings.hasSeenWelcome { music.start() }
         batteryMonitor.start()
         volumeMonitor.start()
         if Settings.keepsClips { clipboard.start() }
         if Settings.replacesPopUps { levelKeys.start(askForPermission: false) }
         if Settings.showsNextEvent { Task { _ = await calendar.start() } }
+    }
+
+    /// Asking a player what is on makes macOS ask for permission, so on the first launch that waits for the end of the tour.
+    func finishWelcome() {
+        guard !Settings.hasSeenWelcome else { return }
+        Settings.hasSeenWelcome = true
+        music.start()
     }
 
     private func pressed(_ key: MediaKey, fine: Bool) -> Bool {
@@ -225,6 +232,10 @@ enum Settings {
     static var showsFace: Bool {
         get { !UserDefaults.standard.bool(forKey: "hidesFace") }
         set { UserDefaults.standard.set(!newValue, forKey: "hidesFace") }
+    }
+    static var hasSeenWelcome: Bool {
+        get { UserDefaults.standard.bool(forKey: "hasSeenWelcome") }
+        set { UserDefaults.standard.set(newValue, forKey: "hasSeenWelcome") }
     }
     static var boops: Int {
         get { UserDefaults.standard.integer(forKey: "boops") }

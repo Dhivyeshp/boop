@@ -1,0 +1,175 @@
+import BoopCore
+import SwiftUI
+
+/// Says hello, lets people find the notch themselves, and explains each permission before macOS asks for it.
+struct WelcomeView: View {
+    enum Step: Int, CaseIterable { case hello, find, choose, done }
+
+    @ObservedObject var model: NotchModel
+    @State var step = Step.hello
+    @State private var hasFoundNotch = false
+    let finish: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var isStill
+
+    init(model: NotchModel, step: Step = .hello, finish: @escaping () -> Void) {
+        self.model = model
+        _step = State(initialValue: step)
+        self.finish = finish
+    }
+
+    private var place: String { model.geometry.hasNotch ? "notch" : "top center of your screen" }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Button(action: model.face.boop) {
+                FaceView(face: model.face, size: step == .choose ? 48 : 96).padding(20).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help("Boop")
+            .frame(height: step == .choose ? 104 : 210)
+
+            VStack(spacing: 10) {
+                Text(title).font(.system(size: 26, weight: .bold, design: .rounded))
+                Text(words).font(.system(size: 14)).foregroundStyle(.white.opacity(0.7)).lineSpacing(3)
+                if step == .choose { Choices(model: model).padding(.top, 10) }
+            }
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
+            .id(step)
+            .transition(.opacity)
+            Spacer(minLength: 0)
+            footer
+        }
+        .padding(.horizontal, 36)
+        .padding(.top, 28)
+        .padding(.bottom, 26)
+        .frame(width: WelcomeWindow.size.width, height: WelcomeWindow.size.height)
+        .background {
+            ZStack {
+                Color.black
+                RadialGradient(colors: [.pink.opacity(0.34), .clear], center: UnitPoint(x: 0.5, y: 1.15), startRadius: 0, endRadius: 420)
+            }
+        }
+        .foregroundStyle(.white)
+        .environment(\.colorScheme, .dark)
+        .ignoresSafeArea()
+        .animation(isStill ? nil : .spring(response: 0.45, dampingFraction: 0.85), value: step)
+        .onChange(of: model.isExpanded) { isOpen in
+            guard isOpen, step == .find, !hasFoundNotch else { return }
+            hasFoundNotch = true
+            model.face.boop()
+        }
+    }
+
+    private var title: String {
+        switch step {
+        case .hello: return "Hi, I'm Boop!"
+        case .find: return hasFoundNotch ? "You found me!" : "Come and find me"
+        case .choose: return "What should I do?"
+        case .done: return "That's it!"
+        }
+    }
+
+    private var words: String {
+        switch step {
+        case .hello:
+            return "I live in your \(model.geometry.hasNotch ? "notch" : "menu bar"). I play your music, keep time and hold on to your things.\nGo on, give me a boop."
+        case .find:
+            return hasFoundNotch
+                ? "Swipe sideways with two fingers to turn my pages. Drag files onto me and I'll remember where they are."
+                : "Move your pointer to the \(place) and wait a moment."
+        case .choose: return "All off until you say so. You can change your mind in the menu bar."
+        case .done:
+            return "Play something in Music or Spotify and I'll dance. macOS will ask if I may see and control the player: "
+                + "that's for the cover and the buttons.\n\nMy menu is at the top right of your screen."
+        }
+    }
+
+    private var footer: some View {
+        ZStack {
+            HStack(spacing: 7) {
+                ForEach(Step.allCases, id: \.self) { dot in
+                    Capsule().fill(.white.opacity(dot == step ? 1 : 0.28)).frame(width: dot == step ? 18 : 6, height: 6)
+                }
+            }
+            .accessibilityElement()
+            .accessibilityLabel("Step \(step.rawValue + 1) of \(Step.allCases.count)")
+            HStack {
+                if let previous = Step(rawValue: step.rawValue - 1) {
+                    Button("Back") { step = previous }.buttonStyle(.plain).foregroundStyle(.white.opacity(0.7))
+                }
+                Spacer()
+                Button {
+                    if let next = Step(rawValue: step.rawValue + 1) { step = next } else { finish() }
+                } label: {
+                    Text(step == .done ? "Start" : step == .find && !hasFoundNotch ? "Skip" : "Continue")
+                        .foregroundStyle(.black).padding(.horizontal, 20).frame(height: 34)
+                        .background(Capsule().fill(.white)).contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .keyboardShortcut(.defaultAction)
+            }
+        }
+        .font(.system(size: 13, weight: .semibold))
+    }
+}
+
+/// The optional parts, each with what it needs and why.
+private struct Choices: View {
+    let model: NotchModel
+    @State private var keepsClips = Settings.keepsClips
+    @State private var replacesPopUps = Settings.replacesPopUps
+    @State private var showsNextEvent = Settings.showsNextEvent
+    @State private var opensAtLogin = LoginItem.isOn
+    @State private var problem: String?
+
+    var body: some View {
+        VStack(spacing: 0) {
+            row("doc.on.clipboard", "Keep what I copy", "The last \(ClipHistory.limit) things, gone when Boop quits. Skips passwords from password managers.", $keepsClips)
+            Divider().overlay(.white.opacity(0.1))
+            row("calendar", "Show my next event", "macOS asks for your calendar. It is only read on this Mac.", $showsNextEvent)
+            Divider().overlay(.white.opacity(0.1))
+            row("speaker.wave.2.fill", "Volume and brightness in the notch", "Needs Accessibility, to catch those keys before macOS does.", $replacesPopUps)
+            Divider().overlay(.white.opacity(0.1))
+            row("power", "Open at login", "So I'm there when your Mac starts.", $opensAtLogin)
+        }
+        .padding(.horizontal, 14)
+        .background(GlassPane(shape: RoundedRectangle(cornerRadius: 16, style: .continuous), strength: 0.6))
+        .onChange(of: keepsClips) { model.setKeepsClips($0) }
+        .onChange(of: replacesPopUps) { model.setReplacesPopUps($0) }
+        .onChange(of: showsNextEvent) { on in
+            guard on != Settings.showsNextEvent else { return }
+            Task {
+                guard await !model.setShowsNextEvent(on) else { return }
+                showsNextEvent = false
+                problem = "Allow it in System Settings, Privacy & Security, Calendars."
+            }
+        }
+        .onChange(of: opensAtLogin) { on in
+            guard on != LoginItem.isOn else { return }
+            do { try LoginItem.set(on) } catch {
+                opensAtLogin = false
+                problem = "macOS didn't allow opening at login."
+            }
+        }
+        if let problem { Text(problem).font(.system(size: 12)).foregroundStyle(.orange) }
+    }
+
+    private func row(_ symbol: String, _ title: String, _ detail: String, _ isOn: Binding<Bool>) -> some View {
+        Toggle(isOn: isOn) {
+            HStack(spacing: 12) {
+                Image(systemName: symbol).font(.system(size: 15, weight: .medium)).frame(width: 22)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).font(.system(size: 13, weight: .semibold))
+                    Text(detail).font(.system(size: 11)).foregroundStyle(.white.opacity(0.6)).fixedSize(horizontal: false, vertical: true)
+                }
+                .multilineTextAlignment(.leading)
+                Spacer(minLength: 8)
+            }
+        }
+        .toggleStyle(.switch)
+        .controlSize(.small)
+        .tint(.pink)
+        .padding(.vertical, 9)
+    }
+}

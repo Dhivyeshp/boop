@@ -63,6 +63,11 @@ enum Snapshots {
             model.isExpanded = true
             save(model, as: name, in: folder)
         }
+        for step in WelcomeView.Step.allCases {
+            let model = NotchModel.sample()
+            model.face.setSample(step == .done ? .proud : .awake)
+            save(WelcomeView(model: model, step: step) {}, size: WelcomeWindow.size, as: "welcome-\(step.rawValue + 1)", in: folder)
+        }
         let dropping = NotchModel.sample(song: song, artwork: cover)
         dropping.page = .clips
         dropping.isExpanded = true
@@ -162,6 +167,16 @@ enum Snapshots {
 
     private static func save(_ model: NotchModel, as name: String, in folder: URL) {
         let (window, view) = makeWindow(model)
+        wait(0.3)
+        draw(view, as: name, in: folder)
+        window.close()
+    }
+
+    private static func save(_ content: some View, size: CGSize, as name: String, in folder: URL) {
+        let view = NSHostingView(rootView: content)
+        let window = NSWindow(contentRect: CGRect(origin: .zero, size: size), styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = view
         wait(0.3)
         draw(view, as: name, in: folder)
         window.close()
