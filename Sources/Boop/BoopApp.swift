@@ -48,6 +48,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         controller = NotchController()
+        controller?.model.openSettings = { [weak self] in self?.showSettings() }
 
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         item.button?.image = NSImage(systemSymbolName: "rectangle.topthird.inset.filled",
@@ -70,6 +71,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 updater.install()
             }
         }
+    }
+
+    /// Opening Boop while it is running, from Applications or Spotlight. There is no Dock icon, so show something to click on.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        if Settings.hasSeenWelcome { showSettings() } else { showWelcome() }
+        return false
     }
 
     func applicationWillTerminate(_ notification: Notification) {

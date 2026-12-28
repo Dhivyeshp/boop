@@ -95,6 +95,8 @@ final class NotchModel: ObservableObject {
     private var arbiter = ActivityArbiter()
     private var eventTask: Task<Void, Never>?
     var onSettings: (() -> Void)?
+    /// Opens the settings window.
+    var openSettings: (() -> Void)?
     private var peeked: String?
     private var powerWatch: AnyCancellable?
 
