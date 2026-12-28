@@ -1,20 +1,28 @@
 import AppKit
 import SwiftUI
 
-/// Shows the welcome tour in a window of its own.
+/// One of Boop's own windows, such as the welcome tour: dark glass, with nothing in the title bar.
 @MainActor
-final class WelcomeWindow: NSObject, NSWindowDelegate {
-    static let size = CGSize(width: 480, height: 540)
+final class GlassWindow: NSObject, NSWindowDelegate {
+    static let tourSize = CGSize(width: 480, height: 540)
+    static let settingsSize = CGSize(width: 480, height: 560)
 
+    private let title: String
+    private let size: CGSize
     private var window: NSWindow?
     private var onClose: (() -> Void)?
 
-    /// `onClose` runs once, whether the tour was finished or closed halfway.
-    func show(for model: NotchModel, onClose: @escaping () -> Void = {}) {
+    init(title: String, size: CGSize) {
+        self.title = title
+        self.size = size
+    }
+
+    /// `content` gets a way to close the window. `onClose` runs once, whichever way it was closed.
+    func show<Content: View>(onClose: @escaping () -> Void = {}, @ViewBuilder content: (@escaping () -> Void) -> Content) {
         if window == nil {
-            let window = NSWindow(contentRect: CGRect(origin: .zero, size: Self.size), styleMask: [.titled, .closable, .fullSizeContentView],
+            let window = NSWindow(contentRect: CGRect(origin: .zero, size: size), styleMask: [.titled, .closable, .fullSizeContentView],
                                   backing: .buffered, defer: false)
-            window.title = "Welcome to Boop"
+            window.title = title
             window.titleVisibility = .hidden
             window.titlebarAppearsTransparent = true
             window.isMovableByWindowBackground = true
@@ -22,7 +30,7 @@ final class WelcomeWindow: NSObject, NSWindowDelegate {
             window.isOpaque = false
             window.backgroundColor = .clear
             window.appearance = NSAppearance(named: .darkAqua)
-            let view = NSHostingView(rootView: WelcomeView(model: model) { [weak window] in window?.close() })
+            let view = NSHostingView(rootView: content { [weak window] in window?.close() })
             view.sizingOptions = [] // or it makes the window taller by the hidden title bar
             window.contentView = view
             window.delegate = self

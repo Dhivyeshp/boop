@@ -28,13 +28,10 @@ struct BoopApp {
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var controller: NotchController?
-    private let welcome = WelcomeWindow()
+    private let welcome = GlassWindow(title: "Welcome to Boop", size: GlassWindow.tourSize)
     private var statusItem: NSStatusItem?
-    private let popUpsItem = NSMenuItem(title: "Replace Volume and Brightness Pop-ups", action: #selector(togglePopUps), keyEquivalent: "")
-    private let faceItem = NSMenuItem(title: "Show Boop's Face", action: #selector(toggleFace), keyEquivalent: "")
-    private let clipsItem = NSMenuItem(title: "Keep What I Copy", action: #selector(toggleClips), keyEquivalent: "")
-    private let eventItem = NSMenuItem(title: "Show Next Calendar Event", action: #selector(toggleEvent), keyEquivalent: "")
-    private let loginItem = NSMenuItem(title: "Open at Login", action: #selector(toggleLogin), keyEquivalent: "")
+    private let settings = GlassWindow(title: "Boop Settings", size: GlassWindow.settingsSize)
+    private let awakeItem = NSMenuItem(title: "Keep the Mac Awake", action: #selector(toggleAwake), keyEquivalent: "")
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         controller = NotchController()
@@ -44,14 +41,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                                      accessibilityDescription: "Boop")
         let menu = NSMenu()
         menu.delegate = self
-        for item in [faceItem, clipsItem, popUpsItem, eventItem, loginItem] {
+        let settingsItem = NSMenuItem(title: "Settings…", action: #selector(showSettings), keyEquivalent: ",")
+        let tour = NSMenuItem(title: "Welcome Tour", action: #selector(showWelcome), keyEquivalent: "")
+        for item in [awakeItem, .separator(), settingsItem, tour] {
             item.target = self
             menu.addItem(item)
         }
-        menu.addItem(.separator())
-        let tour = NSMenuItem(title: "Welcome Tour", action: #selector(showWelcome), keyEquivalent: "")
-        tour.target = self
-        menu.addItem(tour)
         menu.addItem(NSMenuItem(title: "Quit Boop", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
         item.menu = menu
         statusItem = item
@@ -60,46 +55,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func showWelcome() {
         guard let model = controller?.model else { return }
-        welcome.show(for: model) { model.finishWelcome() }
+        welcome.show(onClose: model.finishWelcome) { close in WelcomeView(model: model, finish: close) }
+    }
+
+    @objc private func showSettings() {
+        guard let model = controller?.model else { return }
+        settings.show { _ in SettingsView(model: model) }
     }
 
     func menuNeedsUpdate(_ menu: NSMenu) {
-        popUpsItem.state = !Settings.replacesPopUps ? .off : AXIsProcessTrusted() ? .on : .mixed
-        faceItem.state = Settings.showsFace ? .on : .off
-        clipsItem.state = Settings.keepsClips ? .on : .off
-        eventItem.state = Settings.showsNextEvent ? .on : .off
-        loginItem.state = LoginItem.isOn ? .on : .off
+        awakeItem.state = controller?.model.keepAwake.isOn == true ? .on : .off
     }
 
-    @objc private func togglePopUps() {
-        // A dash in the menu means it is waiting for Accessibility: ask again instead of turning it off.
-        controller?.model.setReplacesPopUps(popUpsItem.state != .on)
-    }
-
-    @objc private func toggleFace() {
-        controller?.model.setShowsFace(!Settings.showsFace)
-    }
-
-    @objc private func toggleClips() {
-        controller?.model.setKeepsClips(!Settings.keepsClips)
-    }
-
-    @objc private func toggleEvent() {
-        Task {
-            guard let model = controller?.model, await !model.setShowsNextEvent(!Settings.showsNextEvent) else { return }
-            let alert = NSAlert()
-            alert.messageText = "Boop can't read your calendar"
-            alert.informativeText = "Allow it in System Settings, Privacy & Security, Calendars, then try again."
-            NSApp.activate(ignoringOtherApps: true)
-            alert.runModal()
-        }
-    }
-
-    @objc private func toggleLogin() {
-        do {
-            try LoginItem.set(!LoginItem.isOn)
-        } catch {
-            NSAlert(error: error).runModal()
-        }
+    @objc private func toggleAwake() {
+        guard let awake = controller?.model.keepAwake else { return }
+        awake.set(!awake.isOn)
     }
 }

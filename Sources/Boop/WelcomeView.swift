@@ -44,7 +44,7 @@ struct WelcomeView: View {
         .padding(.horizontal, 36)
         .padding(.top, 28)
         .padding(.bottom, 26)
-        .frame(width: WelcomeWindow.size.width, height: WelcomeWindow.size.height)
+        .frame(width: GlassWindow.tourSize.width, height: GlassWindow.tourSize.height)
         .background {
             ZStack {
                 BehindWindowBlur()
@@ -80,10 +80,10 @@ struct WelcomeView: View {
             return hasFoundNotch
                 ? "Swipe sideways with two fingers to turn my pages. Drag files onto me and I'll remember where they are."
                 : "Move your pointer to the \(place) and wait a moment."
-        case .choose: return "Turn on what you like. You can always change it in my menu."
+        case .choose: return "Turn on what you like. You can always change it in my settings."
         case .done:
             return "Play something in Music or Spotify and I'll dance. macOS will ask if I may see and control the player: "
-                + "that's for the cover and the buttons.\n\nMy menu is at the top right of your screen."
+                + "that's for the cover and the buttons.\n\nMy menu and settings are at the top right of your screen."
         }
     }
 
@@ -117,11 +117,15 @@ struct WelcomeView: View {
 }
 
 /// The optional parts, each with what it needs and why.
-private struct Choices: View {
+/// The switches, for the tour and, with a few more, for the settings.
+struct Choices: View {
     let model: NotchModel
+    var isFull = false
     @State private var keepsClips = Settings.keepsClips
     @State private var replacesPopUps = Settings.replacesPopUps
     @State private var showsNextEvent = Settings.showsNextEvent
+    @State private var showsFace = Settings.showsFace
+    @State private var keepsAwake = false
     @State private var opensAtLogin = LoginItem.isOn
     @State private var problem: String?
 
@@ -131,12 +135,22 @@ private struct Choices: View {
             Divider().overlay(.white.opacity(0.1))
             row("calendar", "Show my next event", "macOS asks for your calendar. It is only read on this Mac.", $showsNextEvent)
             Divider().overlay(.white.opacity(0.1))
-            row("speaker.wave.2.fill", "Volume and brightness in the notch", "Needs Accessibility, to catch those keys before macOS does.", $replacesPopUps)
+            row("speaker.wave.2.fill", "Volume and brightness in the notch", Settings.replacesPopUps && !AXIsProcessTrusted() ? "Waiting for you to allow Boop in Privacy & Security, Accessibility."
+                : "Needs Accessibility, to catch those keys before macOS does.", $replacesPopUps)
             Divider().overlay(.white.opacity(0.1))
             row("power", "Open at login", "So I'm there when your Mac starts.", $opensAtLogin)
+            if isFull {
+                Divider().overlay(.white.opacity(0.1))
+                row("face.smiling", "Boop's face beside the camera", "Shows when nothing else is going on.", $showsFace)
+                Divider().overlay(.white.opacity(0.1))
+                row("cup.and.saucer.fill", "Keep the Mac awake", "The screen stays on until you turn this off, Boop quits or the battery runs low.", $keepsAwake)
+            }
         }
         .padding(.horizontal, 14)
         .background(GlassPane(shape: RoundedRectangle(cornerRadius: 16, style: .continuous), strength: 0.6))
+        .onChange(of: showsFace) { if $0 != Settings.showsFace { model.setShowsFace($0) } }
+        .onChange(of: keepsAwake) { model.keepAwake.set($0) }
+        .onReceive(model.keepAwake.$isOn) { keepsAwake = $0 }
         .onChange(of: keepsClips) { model.setKeepsClips($0) }
         .onChange(of: replacesPopUps) { model.setReplacesPopUps($0) }
         .onChange(of: showsNextEvent) { on in

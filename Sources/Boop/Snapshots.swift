@@ -68,8 +68,9 @@ enum Snapshots {
         for step in WelcomeView.Step.allCases {
             let model = NotchModel.sample()
             model.face.setSample(step == .done ? .proud : .awake)
-            save(WelcomeView(model: model, step: step) {}, size: WelcomeWindow.size, as: "welcome-\(step.rawValue + 1)", in: folder)
+            save(WelcomeView(model: model, step: step) {}, size: GlassWindow.tourSize, as: "welcome-\(step.rawValue + 1)", in: folder)
         }
+        save(SettingsView(model: .sample()), size: GlassWindow.settingsSize, as: "settings", in: folder)
         savePortraits(in: folder)
         let dropping = NotchModel.sample(song: song, artwork: cover)
         dropping.page = .clips
