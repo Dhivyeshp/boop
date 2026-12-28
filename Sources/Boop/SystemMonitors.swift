@@ -45,9 +45,21 @@ final class BatteryMonitor {
     }
 }
 
-/// Reports volume and mute changes of whichever output device is in use.
+struct SoundOutput: Identifiable, Equatable {
+    let id: AudioObjectID
+    let name: String
+    let symbol: String
+}
+
+/// Reports volume and mute changes of whichever output device is in use, and lets another one be chosen.
 @MainActor
-final class VolumeMonitor {
+final class VolumeMonitor: ObservableObject {
+    @Published private(set) var outputs: [SoundOutput] = []
+    @Published private(set) var output: SoundOutput?
+    /// Nil if this output has no volume of its own, as with many HDMI displays.
+    @Published private(set) var level: Double?
+    @Published private(set) var isMuted = false
+
     var onChange: ((Double, Bool) -> Void)?
     var onHeadphones: ((String) -> Void)?
 
@@ -68,6 +80,18 @@ final class VolumeMonitor {
         mSelector: kAudioDevicePropertyTransportType,
         mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
 
+    private static let devices = AudioObjectPropertyAddress(
+        mSelector: kAudioHardwarePropertyDevices,
+        mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
+    private static let canBeDefault = AudioObjectPropertyAddress(
+        mSelector: kAudioDevicePropertyDeviceCanBeDefaultDevice,
+        mScope: kAudioDevicePropertyScopeOutput, mElement: kAudioObjectPropertyElementMain)
+    private static let isHidden = AudioObjectPropertyAddress(
+        mSelector: kAudioDevicePropertyIsHidden,
+        mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
+
+    /// Picked by hand in the notch, so it is no news that it is now in use.
+    private var picked: AudioObjectID?
     private var device = AudioObjectID(kAudioObjectUnknown)
     private var listener: AudioObjectPropertyListenerBlock?
     private var last: (level: Double, muted: Bool)?
@@ -77,20 +101,88 @@ final class VolumeMonitor {
         AudioObjectAddPropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &address, .main) { [weak self] _, _ in
             Task { @MainActor in self?.outputChanged() }
         }
+        var devices = Self.devices
+        AudioObjectAddPropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &devices, .main) { [weak self] _, _ in
+            Task { @MainActor in self?.listOutputs() }
+        }
         attach()
     }
 
     private func outputChanged() {
         let previous = device
         attach()
-        if device != previous, let name = wirelessName() { onHeadphones?(name) }
+        if device != previous, device != picked, let name = wirelessName() { onHeadphones?(name) }
+        picked = nil
     }
+
+    // MARK: Choosing an output
+
+    private func listOutputs() {
+        var address = Self.devices, size = UInt32(0)
+        let system = AudioObjectID(kAudioObjectSystemObject)
+        guard AudioObjectGetPropertyDataSize(system, &address, 0, nil, &size) == noErr else { return }
+        var ids = [AudioObjectID](repeating: 0, count: Int(size) / MemoryLayout<AudioObjectID>.size)
+        guard AudioObjectGetPropertyData(system, &address, 0, nil, &size, &ids) == noErr else { return }
+        outputs = ids.prefix(Int(size) / MemoryLayout<AudioObjectID>.size).compactMap { id in
+            guard Self.read(id, Self.canBeDefault, as: UInt32(0)) == 1, Self.read(id, Self.isHidden, as: UInt32(0)) != 1,
+                  let name = Self.name(of: id) else { return nil }
+            return SoundOutput(id: id, name: name, symbol: Self.symbol(of: id))
+        }
+        output = outputs.first { $0.id == device }
+    }
+
+    func choose(_ output: SoundOutput) {
+        guard output.id != device else { return }
+        picked = output.id
+        var address = Self.defaultOutput, id = output.id
+        let status = AudioObjectSetPropertyData(AudioObjectID(kAudioObjectSystemObject), &address, 0, nil,
+                                                UInt32(MemoryLayout<AudioObjectID>.size), &id)
+        if status != noErr { picked = nil }
+    }
+
+    private static func name(of id: AudioObjectID) -> String? {
+        read(id, name, as: Unmanaged<CFString>?.none)??.takeRetainedValue() as String?
+    }
+
+    private static func symbol(of id: AudioObjectID) -> String {
+        switch read(id, transport, as: UInt32(0)) {
+        case kAudioDeviceTransportTypeBuiltIn: return "laptopcomputer"
+        case kAudioDeviceTransportTypeBluetooth, kAudioDeviceTransportTypeBluetoothLE: return "headphones"
+        case kAudioDeviceTransportTypeHDMI, kAudioDeviceTransportTypeDisplayPort: return "display"
+        case kAudioDeviceTransportTypeAirPlay: return "airplayaudio"
+        default: return "hifispeaker"
+        }
+    }
+
+    // MARK: Volume
+
+    /// From the slider in the notch, which shows the level itself.
+    func set(level: Double) {
+        guard write(Self.volume, Float32(level)) else { return }
+        if level > 0, isMuted { _ = write(Self.mute, UInt32(0)) }
+        last = current()
+        publish()
+    }
+
+    private func publish() {
+        let now = current()
+        if level != now?.level { level = now?.level }
+        if isMuted != (now?.muted ?? false) { isMuted = now?.muted ?? false }
+    }
+
+    #if DEBUG
+    func setSample(_ names: [(String, String)], level: Double) {
+        outputs = names.enumerated().map { SoundOutput(id: AudioObjectID($0.offset + 1), name: $0.element.0, symbol: $0.element.1) }
+        output = outputs.first
+        self.level = level
+    }
+    #endif
 
     private func wirelessName() -> String? {
         let transport = Self.read(device, Self.transport, as: UInt32(0))
         guard transport == kAudioDeviceTransportTypeBluetooth || transport == kAudioDeviceTransportTypeBluetoothLE,
-              let name = Self.read(device, Self.name, as: Unmanaged<CFString>?.none) else { return nil }
-        return name?.takeRetainedValue() as String?
+              let name = Self.name(of: device) else { return nil }
+        return name
     }
 
     private func attach() {
@@ -108,6 +200,8 @@ final class VolumeMonitor {
         AudioObjectAddPropertyListenerBlock(device, &volume, .main, block)
         AudioObjectAddPropertyListenerBlock(device, &mute, .main, block)
         last = current() // switching devices isn't a volume change
+        publish()
+        listOutputs()
     }
 
     private func current() -> (level: Double, muted: Bool)? {
@@ -133,11 +227,13 @@ final class VolumeMonitor {
     /// Shows the level even if it didn't move, so a key press at full volume isn't ignored.
     private func show() {
         guard let now = current() else { return }
+        publish()
         last = now
         onChange?(now.level, now.muted)
     }
 
     private func report() {
+        publish()
         guard let now = current() else { return }
         if let last, last == now { return } // one key press can notify more than once
         last = now
