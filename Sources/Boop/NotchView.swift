@@ -44,9 +44,8 @@ private enum Motion {
     static let activity = Animation.spring(response: 0.4, dampingFraction: 0.86)
 
     /// Contents wait for room before they appear, and leave before the shape reaches them.
-    static let expanded = AnyTransition.asymmetric(
-        insertion: .opacity.combined(with: .scale(scale: 0.94, anchor: .top)).animation(.easeOut(duration: 0.26).delay(0.07)),
-        removal: .opacity.animation(.easeOut(duration: 0.12)))
+    static let contentsIn = Animation.easeOut(duration: 0.26).delay(0.07)
+    static let contentsOut = Animation.easeOut(duration: 0.12)
     static let closed = AnyTransition.asymmetric(
         insertion: .opacity.animation(.easeOut(duration: 0.2).delay(0.16)),
         removal: .opacity.animation(.easeOut(duration: 0.08)))
@@ -67,11 +66,15 @@ struct NotchView: View {
                                flare: model.isExpanded ? 12 : 5, radius: model.isExpanded ? 26 : 10)
         ZStack(alignment: .top) {
             shape.fill(.black)
-            if model.isExpanded {
-                ExpandedView(model: model, music: model.music, clipboard: model.clipboard)
-                    .frame(width: expanded.width, height: expanded.height)
-                    .transition(Motion.expanded)
-            } else {
+            // Always there, only hidden: building it at the moment of opening held up the first frames.
+            ExpandedView(model: model, music: model.music, clipboard: model.clipboard)
+                .frame(width: expanded.width, height: expanded.height)
+                .scaleEffect(model.isExpanded ? 1 : 0.94, anchor: .top)
+                .opacity(model.isExpanded ? 1 : 0)
+                .animation(model.isExpanded ? Motion.contentsIn : Motion.contentsOut, value: model.isExpanded)
+                .allowsHitTesting(model.isExpanded)
+                .accessibilityHidden(!model.isExpanded)
+            if !model.isExpanded {
                 ClosedView(activity: model.activity, notch: model.geometry.notch, music: model.music)
                     .transition(Motion.closed)
             }
@@ -191,7 +194,7 @@ private struct ExpandedView: View {
 
             Group {
                 switch model.page {
-                case .music: PlayerView(music: music)
+                case .music: PlayerView(music: music, isVisible: model.isExpanded)
                 case .clips: ClipsView(clipboard: clipboard) { model.setKeepsClips(true) }
                 }
             }
@@ -289,6 +292,7 @@ private struct ArtworkView: View {
 
 private struct PlayerView: View {
     @ObservedObject var music: MusicMonitor
+    let isVisible: Bool
 
     var body: some View {
         if let song = music.song {
@@ -298,7 +302,7 @@ private struct PlayerView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(song.title).font(.system(size: 13, weight: .semibold)).lineLimit(1)
                     Text(song.artist).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1)
-                    ProgressBar(song: song) { music.seek(to: $0) }.id(song.trackID)
+                    ProgressBar(song: song, isVisible: isVisible) { music.seek(to: $0) }.id(song.trackID)
                     HStack(spacing: 18) {
                         button("backward.fill", "Previous", music.previous)
                         button(song.isPlaying ? "pause.fill" : "play.fill", "Play or pause", music.playPause)
@@ -327,6 +331,7 @@ private struct PlayerView: View {
 
 private struct ProgressBar: View {
     let song: NowPlaying
+    let isVisible: Bool
     let seek: (TimeInterval) -> Void
     @State private var dragged: Double?
 
@@ -340,8 +345,8 @@ private struct ProgressBar: View {
                     ZStack(alignment: .leading) {
                         Capsule().fill(.white.opacity(0.2))
                         Capsule().fill(.white).frame(width: proxy.size.width * fraction)
-                            // Glides between the once-a-second updates.
-                            .animation(dragged == nil ? .linear(duration: 1) : nil, value: fraction)
+                            // Glides between the once-a-second updates, but only while someone can see it.
+                            .animation(dragged == nil && isVisible ? .linear(duration: 1) : nil, value: fraction)
                     }
                     .frame(height: 4)
                     .frame(maxHeight: .infinity)
