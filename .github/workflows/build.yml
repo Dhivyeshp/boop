@@ -17,7 +17,7 @@ jobs:
           sudo defaults write com.apple.universalaccess reduceTransparency -bool false || true
           defaults write com.apple.universalaccess reduceTransparency -bool false || true
           defaults read com.apple.universalaccess reduceTransparency || true
-          for page in music timer clips chat boop; do
+          for page in music timer clips notes chat boop; do
             .build/debug/Boop --demo $page & demo=$!
             sleep 3
             screencapture -x build/snapshots/screen-$page.png || echo "No screen to capture"
@@ -33,6 +33,16 @@ jobs:
           kill $demo
           cat frames.log
           awk '/Frames a second/ { ok = $5 + 0 >= 12 && $7 + 0 >= 45 && $9 + 0 == 0 } END { exit !ok }' frames.log
+      - name: Notes are typed, saved, deleted and brought back
+        run: |
+          .build/debug/Boop --demo notes > notes.log & demo=$!
+          for _ in $(seq 30); do grep -q "Damaged notes" notes.log && break; sleep 0.5; done
+          kill $demo
+          cat notes.log
+          grep -qxF 'Notes typed: ["Second", "Milk\nEggs"]' notes.log
+          grep -qxF 'Notes after deleting: ["Milk\nEggs"]' notes.log
+          grep -qxF 'Notes after undoing: ["Second", "Milk\nEggs"]' notes.log
+          grep -qxF 'Damaged notes kept: true, said so: true' notes.log
       - name: Typing and pasting in the notch works
         run: |
           BOOP_SEND=1 .build/debug/Boop --demo chat > chat.log & demo=$!
