@@ -36,8 +36,9 @@ The part no other notch app has: Boop is a little character who lives in the not
 
 ## Foundations
 
-- [ ] App icon
-- [ ] Settings window: general, notch, alerts, shortcuts, about
+- [x] App icon
+- [x] Settings window
+- [ ] More settings: alerts, shortcuts, hover delay
 - [x] Welcome tour that explains each permission before asking
 - [ ] Keyboard shortcut to open the notch
 - [ ] Choose which display Boop lives on, or all of them
@@ -121,7 +122,7 @@ The part no other notch app has: Boop is a little character who lives in the not
 
 ## Handy tools
 
-- [ ] Keep the Mac awake
+- [x] Keep the Mac awake
 - [ ] Mirror to check yourself before a call
 - [ ] Quick note
 - [ ] Color picker
@@ -136,5 +137,6 @@ The part no other notch app has: Boop is a little character who lives in the not
 
 - [ ] Fail the build when an animation drops frames
 - [ ] Compare snapshots with the last build automatically
-- [ ] Measure energy use while idle and while music plays
+- [x] Measure processor use with the notch closed, and count the frames of a boop
+- [ ] Measure it while music plays
 - [ ] Contributing guide and issue templates
