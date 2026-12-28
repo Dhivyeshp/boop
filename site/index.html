@@ -117,6 +117,8 @@ footer{padding:36px max(5vw,16px);display:flex;flex-wrap:wrap;gap:8px 28px;justi
 
 <section class="band moods"><div class="in glass"><h2>Reacts to your Mac</h2><ul id="moods"></ul></div></section>
 
+<section class="band moods"><div class="in glass"><h2>Pick a fur color</h2><ul id="coats"></ul></div></section>
+
 <section class="band does" id="does"><div class="in glass"><h2>What it does</h2>
 <dl>
   <div><dt>Now playing</dt><dd>Apple Music and Spotify, with shuffle, repeat, volume and a choice of speakers. Turn on lyrics and the words follow the song.</dd></div>
@@ -164,6 +166,8 @@ const boop=m=>`<img src="boop/${m}.webp" width="480" height="480" alt="">`;
 $('moods').innerHTML=[['awake','Awake','Blinks and watches your pointer'],['grooving','Grooving','A song is playing'],['happy','Happy','Your Mac is charging'],['proud','Proud','A timer just finished'],['tired','Tired','The battery is low'],['asleep','Asleep','You have been away a while']]
  .map(([m,n,w])=>`<li>${boop(m)}<h3>${n}</h3><p>${w}</p></li>`).join('');
 
+$('coats').innerHTML=[['awake','Pink'],['lilac','Lilac'],['sky','Sky'],['mint','Mint'],['honey','Honey'],['cocoa','Cocoa']].map(([m,n])=>`<li>${boop(m)}<h3>${n}</h3></li>`).join('');
+
 const shut=(l,r,w)=>`<li><div class="shut">${l}${r}</div>${w}</li>`;
 $('shut').innerHTML=shut('<div class="cover"></div>',`<div class="dance">${face('grooving')}</div>`,'Dancing to a song')
  +shut('<svg class="ring" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8" stroke="#ffffff38"/><circle cx="10" cy="10" r="8" stroke="#fff"/></svg>','<span>17:42</span>','Counting down')
@@ -194,13 +198,13 @@ const pause='<path d="M9 6v12M15 6v12"/>',playI='<path d="M8 5l11 7-11 7z" fill=
 let on=true;const beat=()=>{$('music').classList.toggle('playing',on);$('cover').innerHTML=face(on?'grooving':'awake');$('play').innerHTML=ic(on?pause:playI)};
 $('play').onclick=()=>{on=!on;beat()};beat();
 
+const now=new Date();$('weekday').textContent=now.toLocaleDateString('en',{weekday:'long'});$('date').textContent=now.getDate();
+$('tasks').onclick=e=>{const b=e.target.closest('button');if(b)b.setAttribute('aria-pressed',b.getAttribute('aria-pressed')!=='true')};
+
 let left=1500,end=0;const draw=()=>{if(end){left=Math.max(0,Math.round((end-Date.now())/1000));if(!left)end=0}$('clock').textContent=`${left/60|0}:${String(left%60).padStart(2,'0')}`;$('run').textContent=end?'Pause':'Start'};
 $('run').onclick=()=>{if(!end&&!left)left=1500;end=end?0:Date.now()+left*1000;draw()};
 $('more').onclick=()=>{left+=60;if(end)end+=60000;draw()};setInterval(draw,250);
 }
-const now=new Date();$('weekday').textContent=now.toLocaleDateString('en',{weekday:'long'});$('date').textContent=now.getDate();
-$('tasks').onclick=e=>{const b=e.target.closest('button');if(b)b.setAttribute('aria-pressed',b.getAttribute('aria-pressed')!=='true')};
-
 </script>
 </body>
 </html>
