@@ -54,12 +54,14 @@ final class FirstMouseHostingView<Content: View>: NSHostingView<Content> {
 /// a global monitor sees the pointer. While open, a slow timer checks for it leaving.
 @MainActor
 final class NotchController {
-    private static let hoverDelay: TimeInterval = 0.08
+    /// Swiping on the closed notch needs a moment before it opens.
+    private static var hoverDelay: TimeInterval { max(Settings.hoverDelay, Settings.swipesSongs ? 0.4 : 0) }
 
     private let panel = NotchPanel()
     let model: NotchModel
     private var monitor: Any?
     private var scrollMonitor: Any?
+    private var closedScrollMonitor: Any?
     private var keyMonitor: Any?
     private var pageWatcher: AnyCancellable?
     private var swipe = PageSwipe()
@@ -87,6 +89,9 @@ final class NotchController {
             // Local monitors run on the main thread.
             MainActor.assumeIsolated { self?.scrolled(event) }
             return event
+        }
+        closedScrollMonitor = NSEvent.addGlobalMonitorForEvents(matching: .scrollWheel) { [weak self] event in
+            MainActor.assumeIsolated { self?.scrolledClosed(event) }
         }
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             let isHandled = MainActor.assumeIsolated { () -> Bool in
@@ -215,6 +220,20 @@ final class NotchController {
 
     /// A wheel scrolls a long note or a long list of them, and turns pages everywhere else.
     private func isOverTallText(_ event: NSEvent) -> Bool {
+    /// A swipe across the closed notch skips songs, before it has had time to open.
+    private func scrolledClosed(_ event: NSEvent) {
+        guard Settings.swipesSongs, !model.isExpanded, isOverClosed, model.music.song != nil,
+              event.momentumPhase.isEmpty, !event.phase.isEmpty else { return }
+        pendingOpen?.cancel()
+        pendingOpen = nil
+        switch swipe.track(dx: event.scrollingDeltaX, dy: event.scrollingDeltaY, phase: phase(of: event)) {
+        case 1: model.music.next()
+        case -1: model.music.previous()
+        default: return
+        }
+        NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
+    }
+
         guard let hit = panel.contentView?.hitTest(event.locationInWindow),
               let list = (hit as? NSScrollView) ?? hit.enclosingScrollView, let document = list.documentView else { return false }
         return document.frame.height > list.documentVisibleRect.height + 1
