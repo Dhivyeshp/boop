@@ -85,6 +85,7 @@ struct NotchView: View {
         .clipShape(shape)
         .ignoresSafeArea()
         .environment(\.colorScheme, .dark)
+        .symbolRenderingMode(.monochrome) // icons take exactly the color they are given
         .animation(model.isExpanded ? Motion.open : Motion.close, value: model.isExpanded)
         .animation(Motion.activity, value: model.activity)
         .animation(Motion.activity, value: model.event == nil)
