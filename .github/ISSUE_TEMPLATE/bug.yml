@@ -1,0 +1,30 @@
+name: Something is broken
+description: Boop does something wrong, or nothing at all
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: And what did you expect instead?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can it be repeated?
+      placeholder: |
+        1. Play something in Spotify
+        2. Open the notch
+  - type: input
+    id: version
+    attributes:
+      label: Boop and macOS version
+      placeholder: Boop 0.4.0, macOS 15.2
+    validations:
+      required: true
+  - type: dropdown
+    id: notch
+    attributes:
+      label: Does your Mac have a notch?
+      options: ["Yes", "No", "Yes, with another display connected"]

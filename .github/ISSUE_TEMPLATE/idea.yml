@@ -1,0 +1,11 @@
+name: An idea
+description: Something Boop could do
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What should Boop do?
+      description: When would you use it?
+    validations:
+      required: true
