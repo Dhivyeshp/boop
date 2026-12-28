@@ -1,5 +1,6 @@
 import AppKit
 import BoopCore
+import SwiftUI
 
 enum AppleScript {
     /// Runs in a separate process: a slow player or an unanswered permission prompt can't freeze the notch.
@@ -33,7 +34,11 @@ enum AppleScript {
 @MainActor
 final class MusicMonitor: ObservableObject {
     @Published private(set) var song: NowPlaying?
-    @Published private(set) var artwork: NSImage?
+    @Published private(set) var artwork: NSImage? {
+        didSet { tint = artwork?.tint.map { Color($0) } ?? .white }
+    }
+    /// The accent color of the current cover; white without one.
+    @Published private(set) var tint = Color.white
     var onChange: ((NowPlaying?) -> Void)?
 
     private var artworkTrackID: String?
@@ -123,7 +128,10 @@ final class MusicMonitor: ObservableObject {
     }
 
     #if DEBUG
-    func setSample(_ song: NowPlaying?) { self.song = song }
+    func setSample(_ song: NowPlaying?, artwork: NSImage?) {
+        self.song = song
+        self.artwork = artwork
+    }
     #endif
 
     // MARK: Controls

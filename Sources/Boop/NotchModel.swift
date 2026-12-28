@@ -125,14 +125,14 @@ final class NotchModel: ObservableObject {
 
     #if DEBUG
     /// A model with made-up contents, for snapshots.
-    static func sample(activity: Activity = .none, song: NowPlaying? = nil, event: UpcomingEvent? = nil) -> NotchModel {
+    static func sample(activity: Activity = .none, song: NowPlaying? = nil, event: UpcomingEvent? = nil, artwork: NSImage? = nil) -> NotchModel {
         let geometry = NotchGeometry(screen: CGRect(x: 0, y: 0, width: 1512, height: 982),
                                      topInset: 32, leftWidth: 663, rightWidth: 664)
         let model = NotchModel(geometry: geometry)
         model.activity = activity
         model.event = event
         model.battery = BatteryState(percent: 82, isPluggedIn: false)
-        model.music.setSample(song)
+        model.music.setSample(song, artwork: artwork)
         return model
     }
     #endif
