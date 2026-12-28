@@ -13,6 +13,7 @@ A macOS app that turns the MacBook notch into something useful. Hover over it an
 - **Copied things**: the last 20 files, images, texts and links you copied. Click one to copy it again, or drag it out
   (turn on in the notch or the settings)
 - **Drop files** on the notch to keep them in the same place. Boop only remembers where they are; it never moves or copies them
+- **Quick notes**: type them in the notch. They are saved as you go, and a deleted one can be brought back
 - **Keep the Mac awake** from the menu, until you turn it off or the battery runs low
 - **Next event** from your calendar in the open notch (turn on in the settings)
 - Works on Macs without a notch too: push the pointer against the top center of the screen
@@ -40,7 +41,7 @@ The only network request is for Spotify's cover image, from the address Spotify 
 A question for Claude is handed to your browser as a claude.ai link, so it shows up in your browser history too.
 Your calendar is only read on this Mac.
 Copied things stay in memory, are gone when Boop quits, and skip whatever a password manager marks as private.
-Only your settings are stored on disk.
+Only your settings and your notes are stored on disk. The notes are in `~/Library/Application Support/Boop/notes.json`, unencrypted.
 
 ## Layout
 

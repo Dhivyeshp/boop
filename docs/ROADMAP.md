@@ -124,7 +124,8 @@ The part no other notch app has: Boop is a little character who lives in the not
 
 - [x] Keep the Mac awake
 - [ ] Mirror to check yourself before a call
-- [ ] Quick note
+- [x] Quick notes
+- [ ] Search the notes, and add copied text to one
 - [ ] Color picker
 - [ ] Weather
 - [ ] Processor, memory and network at a glance
