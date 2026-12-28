@@ -104,7 +104,48 @@ enum Snapshots {
             model.face.setSample(step == .done ? .proud : .awake)
             save(WelcomeView(model: model, step: step) {}, size: GlassWindow.tourSize, as: "welcome-\(step.rawValue + 1)", in: folder)
         }
-        save(SettingsView(model: .sample()), size: GlassWindow.settingsSize, as: "settings", in: folder)
+        for section in SettingsView.Section.allCases {
+            let model = NotchModel.sample()
+            model.time.setSample(clocks: ["Asia/Tokyo"])
+            save(SettingsView(model: model, section: section), size: GlassWindow.settingsSize, as: "settings-\(section.rawValue)", in: folder)
+        }
+        for theme in Theme.allCases {
+            Settings.theme = theme
+            let model = NotchModel.sample(song: song, artwork: cover)
+            model.isExpanded = true
+            save(model, as: "theme-\(theme.rawValue)", in: folder)
+        }
+        Settings.theme = .glass
+        for size in NotchGeometry.Size.allCases {
+            Settings.size = size
+            let model = NotchModel.sample(song: song, event: event, artwork: cover)
+            model.isExpanded = true
+            save(model, as: "size-\(size.rawValue)", in: folder)
+        }
+        Settings.size = .regular
+        for style in FaceStyle.allCases {
+            let model = NotchModel.sample(activity: .face)
+            model.face.setSample(.awake, style: style)
+            save(model, as: "face-\(style.rawValue)", in: folder)
+        }
+        let singing = NotchModel.sample()
+        singing.music.setSample(song, artwork: cover, lyrics: Lyrics("[00:10.00] Words that are being sung right now"))
+        singing.isExpanded = true
+        save(singing, as: "lyrics", in: folder)
+        let asking = NotchModel.sample()
+        asking.page = .chat
+        asking.chat.topic = "Error: the file couldn't be opened\nbecause it doesn't exist"
+        asking.chat.draft = "What does this mean?"
+        asking.isExpanded = true
+        save(asking, as: "chat-topic", in: folder)
+        let searching = NotchModel.sample()
+        searching.clipboard.setSample(clips)
+        searching.clipboard.isSearching = true
+        searching.clipboard.search = "charger"
+        searching.page = .clips
+        searching.isExpanded = true
+        save(searching, as: "clips-search", in: folder)
+        for coat in Coat.allCases where coat != .pink { savePortrait(coat, in: folder) }
         savePortraits(in: folder)
         let dropping = NotchModel.sample(song: song, artwork: cover)
         dropping.page = .clips

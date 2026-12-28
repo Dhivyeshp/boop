@@ -63,6 +63,7 @@ final class NotchController {
     private var keyMonitor: Any?
     private var pageWatcher: AnyCancellable?
     private var swipe = PageSwipe()
+    private var searchWatcher: AnyCancellable?
     private let dragBoard = NSPasteboard(name: .drag)
     private var dragCountAtPress = 0
     private var isDraggingFiles = false
@@ -112,6 +113,10 @@ final class NotchController {
         }
         NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification,
                                                object: nil, queue: .main) { [weak self] _ in
+        searchWatcher = model.clipboard.$isSearching.dropFirst().removeDuplicates().sink { [weak self] _ in
+            Task { @MainActor in self?.pageTurned() }
+        }
+        model.onSettings = { [weak self] in self?.place() }
             Task { @MainActor in self?.place() }
         }
     }
@@ -224,7 +229,8 @@ final class NotchController {
     /// so then it takes a click.
     private func pageTurned() {
         let hadKeyboard = panel.isKeyWindow
-        panel.takesKeyboard = model.isExpanded && model.page.takesKeyboard
+        if model.page != .clips { model.clipboard.isSearching = false }
+        panel.takesKeyboard = model.isExpanded && wantsKeyboard
         guard panel.takesKeyboard else { return }
         panel.makeKey()
         if hadKeyboard { focusText() } // from one to the other, without the panel becoming key again
@@ -243,7 +249,7 @@ final class NotchController {
         model.chat.lookForApp()
         model.isExpanded = true
         panel.ignoresMouseEvents = false
-        panel.takesKeyboard = model.page.takesKeyboard
+        panel.takesKeyboard = wantsKeyboard
         NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
         leaveTimer = Timer.scheduledTimer(withTimeInterval: 0.05, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.closeIfPointerLeft() }
@@ -261,6 +267,8 @@ final class NotchController {
 
     private func close() {
         guard model.isExpanded else { return }
+    private var wantsKeyboard: Bool { model.page.takesKeyboard || (model.page == .clips && model.clipboard.isSearching) }
+
         leaveTimer?.invalidate()
         leaveTimer = nil
         panel.ignoresMouseEvents = true
@@ -269,3 +277,4 @@ final class NotchController {
         model.isExpanded = false
     }
 }
+        model.clipboard.isSearching = false

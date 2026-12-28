@@ -6,6 +6,10 @@ import SwiftUI
 struct ClipsView: View {
     @ObservedObject var clipboard: ClipboardMonitor
     let turnOn: () -> Void
+    /// Starts a question with a piece of text, or puts it in the open note.
+    let ask: (String) -> Void
+    let note: (String) -> Void
+    @FocusState private var isTyping: Bool
 
     var body: some View {
         if !clipboard.isOn && clipboard.history.clips.isEmpty {
@@ -27,21 +31,48 @@ struct ClipsView: View {
             }
             .foregroundStyle(.secondary)
         } else {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    ForEach(clipboard.history.clips) { clip in
-                        ClipTile(clip: clip, copy: { clipboard.copy(clip) }, remove: { clipboard.remove(clip) })
+            HStack(spacing: 10) {
+                sidebar
+                if clipboard.found.isEmpty {
+                    Text("Nothing like that was copied").font(.system(size: 11)).foregroundStyle(.secondary).frame(maxWidth: .infinity)
+                } else {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 8) {
+                            ForEach(clipboard.found) { clip in
+                                ClipTile(clip: clip, clipboard: clipboard, ask: ask, note: note)
+                            }
+                        }
                     }
                 }
             }
         }
     }
+
+    private var sidebar: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            if clipboard.isSearching {
+                TextField("Search", text: $clipboard.search)
+                    .textFieldStyle(.plain).font(.system(size: 12)).focused($isTyping)
+                    .padding(.horizontal, 9).frame(width: 118, height: 28)
+                    .background(GlassPane(shape: Capsule(), strength: 0.8))
+                    .onAppear { isTyping = true }
+            }
+            button(clipboard.isSearching ? "xmark" : "magnifyingglass", clipboard.isSearching ? "Stop searching" : "Search") { clipboard.isSearching.toggle() }
+            if !clipboard.isSearching { button("trash", "Clear all but the pinned ones", clipboard.clear) }
+        }
+    }
+
+    private func button(_ symbol: String, _ label: String, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) { Image(systemName: symbol).font(.system(size: 11, weight: .semibold)) }
+            .buttonStyle(RoundButtonStyle(size: 28)).help(label).accessibilityLabel(label)
+    }
 }
 
 private struct ClipTile: View {
     let clip: Clip
-    let copy: () -> Void
-    let remove: () -> Void
+    let clipboard: ClipboardMonitor
+    let ask: (String) -> Void
+    let note: (String) -> Void
     @State private var isHovered = false
     @State private var wasCopied = false
 
@@ -62,18 +93,12 @@ private struct ClipTile: View {
             .scaleEffect(isHovered ? 1.03 : 1)
             .animation(.spring(response: 0.25, dampingFraction: 0.7), value: isHovered)
             .contentShape(Rectangle())
-            .onTapGesture {
-                copy()
-                wasCopied = true
-                Task {
-                    try? await Task.sleep(nanoseconds: 900_000_000)
-                    wasCopied = false
-                }
-            }
+            .onTapGesture(perform: copy)
             .onDrag { clip.dragItem }
+            .overlay { if case let .files(urls) = clip.content, urls.count > 1 { FilesHandle(urls: urls, click: copy) } }
             .overlay(alignment: .topTrailing) {
                 if isHovered && !wasCopied {
-                    Button(action: remove) {
+                    Button { clipboard.remove(clip) } label: {
                         Image(systemName: "xmark.circle.fill").font(.system(size: 14)).padding(4)
                             .contentShape(Rectangle())
                     }
@@ -81,18 +106,58 @@ private struct ClipTile: View {
                     .accessibilityLabel("Remove")
                 }
             }
+            .overlay(alignment: .topLeading) {
+                if clip.isPinned || (isHovered && !wasCopied) {
+                    Button { clipboard.togglePin(clip) } label: {
+                        Image(systemName: clip.isPinned ? "pin.fill" : "pin").font(.system(size: 10, weight: .semibold))
+                            .frame(width: 18, height: 18).background(Circle().fill(.black.opacity(0.55))).padding(4).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .help(clip.isPinned ? "Let go" : "Keep in front")
+                    .accessibilityLabel(clip.isPinned ? "Unpin" : "Pin")
+                }
+            }
             .onHover { isHovered = $0 }
+            .contextMenu { menu }
             .help(clip.title)
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isButton)
             .accessibilityLabel("Copy \(clip.title)")
+            .accessibilityValue(clip.isPinned ? "Pinned" : "")
+            .accessibilityAction(named: clip.isPinned ? "Unpin" : "Pin") { clipboard.togglePin(clip) }
+            .accessibilityAction(named: "Remove") { clipboard.remove(clip) }
+    }
+
+    private func copy() {
+        clipboard.copy(clip)
+        wasCopied = true
+        Task {
+            try? await Task.sleep(nanoseconds: 900_000_000)
+            wasCopied = false
+        }
+    }
+
+    @ViewBuilder private var menu: some View {
+        Button(clip.isPinned ? "Unpin" : "Pin") { clipboard.togglePin(clip) }
+        if ClipSharing.shared.canPreview(clip) { Button("Quick Look") { ClipSharing.shared.preview(clip) } }
+        Button("AirDrop") { ClipSharing.shared.airDrop(clip) }
+        Button("Share…") { ClipSharing.shared.share(clip) }
+        if case let .text(text) = clip.content {
+            Divider()
+            if let link = clip.link { Button("Open Link") { NSWorkspace.shared.open(link) } }
+            Button("Add to Note") { note(text) }
+            Button("Ask Claude About It") { ask(text) }
+        }
+        if case let .files(urls) = clip.content { Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting(urls) } }
+        Divider()
+        Button("Remove") { clipboard.remove(clip) }
     }
 
     @ViewBuilder private var content: some View {
         switch clip.content {
         case let .files(urls):
             VStack(spacing: 4) {
-                Image(nsImage: NSWorkspace.shared.icon(forFile: urls[0].path)).resizable().frame(width: 44, height: 44)
+                FilePreview(url: urls[0]).frame(width: 70, height: 48)
                 Text(clip.title).font(.system(size: 9, weight: .medium)).lineLimit(1).truncationMode(.middle)
             }
             .padding(6)
