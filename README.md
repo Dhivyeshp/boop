@@ -3,8 +3,9 @@
 A macOS app that turns the MacBook notch into something useful. Hover over it and it opens.
 
 - **Now playing**: Apple Music and Spotify, with artwork, controls and a progress bar you can drag
-- **Live activities** beside the camera: music, volume changes, wireless headphones connecting, and a flash when you plug in
+- **Live activities** beside the camera: music, volume changes, wireless headphones connecting, low battery, and a flash when you plug in
 - **Volume and brightness in the notch** instead of the macOS pop-ups (turn on in the menu). Hold Option and Shift for smaller steps
+- **Timer** with a countdown beside the camera
 - **Copied things**: the last 20 files, images, texts and links you copied. Click one to copy it again, or drag it out
   (turn on in the notch or the menu)
 - **Drop files** on the notch to keep them in the same place. Boop only remembers where they are; it never moves or copies them
