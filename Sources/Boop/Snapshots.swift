@@ -1,5 +1,6 @@
 #if DEBUG
 import BoopCore
+import SceneKit
 import SwiftUI
 
 /// `swift run Boop --snapshots <folder>` draws the notch in each state, so a change can be seen without clicking around.
@@ -69,6 +70,7 @@ enum Snapshots {
             model.face.setSample(step == .done ? .proud : .awake)
             save(WelcomeView(model: model, step: step) {}, size: WelcomeWindow.size, as: "welcome-\(step.rawValue + 1)", in: folder)
         }
+        savePortraits(in: folder)
         let dropping = NotchModel.sample(song: song, artwork: cover)
         dropping.page = .clips
         dropping.isExpanded = true
@@ -137,6 +139,23 @@ enum Snapshots {
         fflush(stdout)
         if page == .chat { tryChat(model, in: panel) }
         NSApplication.shared.run()
+    }
+
+    /// The 3D Boop in every mood. Rendered on its own, because window snapshots leave 3D views blank.
+    private static func savePortraits(in folder: URL) {
+        func render(_ pose: CharacterScene.Pose, as name: String) {
+            let character = CharacterScene()
+            character.take(pose, animated: false)
+            let renderer = SCNRenderer(device: nil)
+            renderer.scene = character.scene
+            renderer.pointOfView = character.camera
+            let image = renderer.snapshot(atTime: 0, with: CGSize(width: 720, height: 720), antialiasingMode: .multisampling4X)
+            let data = image.tiffRepresentation.flatMap(NSBitmapImageRep.init(data:))?.representation(using: .png, properties: [:])
+            try? data?.write(to: folder.appendingPathComponent(name + ".png"))
+        }
+        for mood in Mood.allCases { render(.init(mood: mood), as: "3d-\(mood.rawValue)") }
+        render(.init(gaze: CGPoint(x: 1, y: 0.4)), as: "3d-looking")
+        render(.init(isTilted: true), as: "3d-tilted")
     }
 
     private static func samplePicture() -> Data {
