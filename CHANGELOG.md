@@ -1,5 +1,10 @@
 # What's new
 
+## 0.5.3
+
+- The mirror works every time you open it, not only the first
+- The notch stays put while you swipe to a full-screen app and back
+
 ## 0.5.2
 
 - Clocks for many more cities, such as Dallas, Boston and Mumbai
