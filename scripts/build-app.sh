@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-# UNIVERSAL=1 also builds for Intel Macs, which needs the whole Xcode.
+# VERSION sets the version number. UNIVERSAL=1 also builds for Intel Macs, which needs the whole Xcode.
 options=(-c release)
 if [ -n "${UNIVERSAL:-}" ]; then options+=(--arch arm64 --arch x86_64); fi
 swift build "${options[@]}" --product Boop
@@ -33,5 +33,6 @@ cat > "$app/Contents/Info.plist" <<'PLIST'
 </dict>
 </plist>
 PLIST
+if [ -n "${VERSION:-}" ]; then /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $VERSION" "$app/Contents/Info.plist"; fi
 codesign --force --sign - "$app"
 echo "Built $app"

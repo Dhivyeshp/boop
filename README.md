@@ -16,7 +16,12 @@ A macOS app that turns the MacBook notch into something useful. Hover over it an
 - **Next event** from your calendar in the open notch (turn on in the menu)
 - Works on Macs without a notch too: push the pointer against the top center of the screen
 
-## Run it
+## Get it
+
+The site in `site/` has a download button for the latest release and the steps to get past macOS's warning.
+To make a release, push a tag such as `v0.2.0`; GitHub builds the app and attaches `Boop.zip`.
+
+## Run it from source
 
 Needs macOS 13 or later and Xcode 15 or later (or its Command Line Tools).
 
