@@ -155,9 +155,10 @@ private struct ClosedView: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            leading.frame(width: activity.wingWidth)
+            // In a stack, a side keeps its width even with nothing in it.
+            ZStack { leading }.frame(width: activity.wingWidth)
             Color.clear.frame(width: notch.width) // the camera
-            trailing.frame(width: activity.wingWidth)
+            ZStack { trailing }.frame(width: activity.wingWidth)
         }
         .frame(height: notch.height)
         .font(.system(size: 12, weight: .semibold))
