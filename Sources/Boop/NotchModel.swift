@@ -45,6 +45,7 @@ final class NotchModel: ObservableObject {
     private let levelKeys = LevelKeys()
     private var arbiter = ActivityArbiter()
     private var timerTask: Task<Void, Never>?
+    private var eventTask: Task<Void, Never>?
 
     init(geometry: NotchGeometry) {
         self.geometry = geometry
@@ -72,7 +73,9 @@ final class NotchModel: ObservableObject {
             self?.flash(.headphones(name: name), for: 3)
         }
         calendar.onChange = { [weak self] event in
-            if self?.event != event { self?.event = event }
+            guard let self, self.event != event else { return }
+            self.event = event
+            self.watchEvent()
         }
         levelKeys.onKey = { [weak self] key, fine in self?.pressed(key, fine: fine) ?? false }
 
@@ -147,6 +150,25 @@ final class NotchModel: ObservableObject {
             NSSound(named: "Glass")?.play()
             self.face.finishTimer()
             self.flash(.timerDone, for: 6)
+        }
+    }
+
+    // MARK: Event
+
+    /// Wakes up when the heads-up starts and ends, then looks for the next event.
+    private func watchEvent() {
+        eventTask?.cancel()
+        arbiter.eventStart = event?.start
+        refreshActivity()
+        guard let start = event?.start else { return }
+        eventTask = Task { [weak self] in
+            while !Task.isCancelled, let change = HeadsUp.nextChange(for: start, at: Date()) {
+                // Short naps, so it is right again soon after the Mac has slept.
+                try? await Task.sleep(nanoseconds: UInt64((min(change.timeIntervalSinceNow, 30) + 0.05).magnitude * 1_000_000_000))
+                guard !Task.isCancelled else { return }
+                self?.refreshActivity()
+            }
+            if !Task.isCancelled { self?.calendar.refresh() }
         }
     }
 

@@ -45,6 +45,7 @@ enum Snapshots {
             model.isExpanded = true
             save(model, as: name, in: folder)
         }
+        save(.sample(activity: .event, event: event), as: "closed-event", in: folder)
         save(.sample(activity: .timer, countdown: running), as: "closed-timer", in: folder)
         for mood in Mood.allCases {
             let open = NotchModel.sample(song: song)

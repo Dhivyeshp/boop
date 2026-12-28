@@ -66,4 +66,18 @@ final class NotchTests: XCTestCase {
         XCTAssertTrue(geometry.isOverOpen(CGPoint(x: 756, y: 982 - size.height - 20), size: size))
         XCTAssertFalse(geometry.isOverOpen(CGPoint(x: 756, y: 982 - size.height - 60), size: size))
     }
+
+    func testHeadsUpBeforeAnEvent() {
+        let start = Date(timeIntervalSince1970: 10_000)
+        var arbiter = ActivityArbiter()
+        arbiter.isMusicPlaying = true
+        arbiter.eventStart = start
+        XCTAssertEqual(arbiter.current(at: start.addingTimeInterval(-601)), .music)
+        XCTAssertEqual(arbiter.current(at: start.addingTimeInterval(-600)), .event)
+        XCTAssertEqual(arbiter.current(at: start.addingTimeInterval(59)), .event)
+        XCTAssertEqual(arbiter.current(at: start.addingTimeInterval(60)), .music)
+        XCTAssertEqual(HeadsUp.nextChange(for: start, at: start.addingTimeInterval(-700)), start.addingTimeInterval(-600))
+        XCTAssertEqual(HeadsUp.nextChange(for: start, at: start), start.addingTimeInterval(60))
+        XCTAssertNil(HeadsUp.nextChange(for: start, at: start.addingTimeInterval(60)))
+    }
 }

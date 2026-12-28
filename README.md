@@ -5,7 +5,7 @@ A macOS app that turns the MacBook notch into something useful. Hover over it an
 - **Boop**, a little face beside the camera. It blinks, watches your pointer, dances to music, naps when you're away and
   gets tired when the battery does. Click it in its own page to boop it. Turn it off in the menu
 - **Now playing**: Apple Music and Spotify, with artwork, controls and a progress bar you can drag
-- **Live activities** beside the camera: music, volume changes, wireless headphones connecting, low battery, and a flash when you plug in
+- **Live activities** beside the camera: music, a timer, an event about to start, volume changes, wireless headphones connecting, low battery, and a flash when you plug in
 - **Volume and brightness in the notch** instead of the macOS pop-ups (turn on in the menu). Hold Option and Shift for smaller steps
 - **Swipe** sideways with two fingers, or turn the mouse wheel, to move between pages
 - **Timer** with a countdown beside the camera

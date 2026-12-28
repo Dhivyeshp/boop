@@ -8,6 +8,8 @@ public enum Activity: Equatable, Sendable {
     case music
     case timer
     case timerDone
+    /// An event is about to start, or just did.
+    case event
     case charging(percent: Int)
     case lowBattery(percent: Int)
     case volume(level: Double, muted: Bool)
@@ -19,7 +21,7 @@ public enum Activity: Equatable, Sendable {
         switch self {
         case .none: return 0
         case .music, .face: return 38
-        case .charging, .lowBattery, .timer, .timerDone: return 58
+        case .charging, .lowBattery, .timer, .timerDone, .event: return 58
         case .volume, .brightness: return 84
         case .headphones: return 110
         }
@@ -33,12 +35,28 @@ public enum BatteryWarning {
     }
 }
 
+/// When an event is close enough to mention.
+public enum HeadsUp {
+    static let before: TimeInterval = 600
+    static let after: TimeInterval = 60
+
+    public static func isDue(for start: Date, at now: Date) -> Bool {
+        now >= start.addingTimeInterval(-before) && now < start.addingTimeInterval(after)
+    }
+
+    /// When `isDue` changes next; nil once it is over.
+    public static func nextChange(for start: Date, at now: Date) -> Date? {
+        [start.addingTimeInterval(-before), start.addingTimeInterval(after)].first { $0 > now }
+    }
+}
+
 /// Decides which activity wins: a short-lived one (volume, charging) covers
-/// the ongoing one (a timer, then music) until it expires.
+/// the ongoing one (a timer, an event about to start, then music) until it expires.
 public struct ActivityArbiter: Sendable {
     public var isMusicPlaying = false
     public var hasTimer = false
     public var hasFace = false
+    public var eventStart: Date?
     private var transient: Activity?
     private var expires = Date.distantPast
 
@@ -52,6 +70,7 @@ public struct ActivityArbiter: Sendable {
     public func current(at now: Date) -> Activity {
         if let transient, now < expires { return transient }
         if hasTimer { return .timer }
+        if let eventStart, HeadsUp.isDue(for: eventStart, at: now) { return .event }
         if isMusicPlaying { return .music }
         return hasFace ? .face : .none
     }

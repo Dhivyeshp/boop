@@ -28,9 +28,10 @@ The part no other notch app has: Boop is a little character who lives in the not
 - [x] Moods: tired at low battery, happy when charging, proud when a timer ends
 - [x] Reacts to being clicked ("boop!") with a squish and a soft sound
 - [ ] A choice of faces
-- [ ] Yawns before falling asleep
+- [x] Yawns before falling asleep
 - [ ] Tickling: something special after many boops in a row
 - [ ] Excited when a file is dragged close
+- [x] Glances around, hops and tilts when nothing is going on
 - [x] An off switch, and stillness when Reduce Motion is on
 
 ## Foundations
@@ -85,7 +86,7 @@ The part no other notch app has: Boop is a little character who lives in the not
 ## Calendar
 
 - [ ] Today at a glance
-- [ ] Heads-up before an event starts
+- [x] Heads-up before an event starts
 - [ ] Join button for video calls
 - [ ] Choose which calendars count
 - [ ] Reminders due today, ticked off from the notch
