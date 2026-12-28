@@ -8,9 +8,9 @@ struct BoopApp {
     @MainActor static func main() {
         #if DEBUG
         if let flag = CommandLine.arguments.firstIndex(of: "--snapshots"), CommandLine.arguments.count > flag + 1 {
-            _ = NSApplication.shared
+            Snapshots.pretendVoiceOverIsOn()
             Snapshots.write(to: URL(fileURLWithPath: CommandLine.arguments[flag + 1]))
-            return
+            exit(Snapshots.reportControls() ? 0 : 1)
         }
         if let flag = CommandLine.arguments.firstIndex(of: "--compare"), CommandLine.arguments.count > flag + 2 {
             Snapshots.compare(URL(fileURLWithPath: CommandLine.arguments[flag + 1]), with: URL(fileURLWithPath: CommandLine.arguments[flag + 2]))

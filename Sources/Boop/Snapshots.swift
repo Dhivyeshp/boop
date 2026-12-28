@@ -500,7 +500,44 @@ enum Snapshots {
         return (window, view)
     }
 
+    /// How many controls VoiceOver would find in all the pictures, and those it couldn't name.
+    private static var controls = 0, nameless: Set<String> = []
+
+    /// Walks through a view the way VoiceOver does.
+    private static func listen(to element: Any, in name: String, depth: Int = 0) {
+        // SwiftUI's own elements answer the questions without declaring the protocol.
+        guard depth < 60, let element = element as? NSObject else { return }
+        func ask(_ question: String) -> Any? {
+            let selector = NSSelectorFromString(question)
+            return element.responds(to: selector) ? element.perform(selector)?.takeUnretainedValue() : nil
+        }
+        let roles: [NSAccessibility.Role] = [.button, .checkBox, .slider, .popUpButton, .menuButton, .textField, .textArea, .incrementor]
+        if let role = ask("accessibilityRole") as? String, roles.contains(where: { $0.rawValue == role }) {
+            controls += 1
+            let words = ["accessibilityLabel", "accessibilityTitle", "accessibilityPlaceholderValue", "accessibilityHelp"].compactMap { ask($0) as? String }
+            if words.allSatisfy(\.isEmpty) { nameless.insert("\(role) in \(name)") }
+            // The two arrows of a stepper are macOS's own, and it describes them itself.
+            if role == NSAccessibility.Role.incrementor.rawValue { return }
+        }
+        for child in ask("accessibilityChildren") as? [Any] ?? [] { listen(to: child, in: name, depth: depth + 1) }
+    }
+
+    /// Views only describe themselves once something like VoiceOver asks the app to.
+    static func pretendVoiceOverIsOn() {
+        let app = NSApplication.shared, name = NSAccessibility.Attribute(rawValue: "AXEnhancedUserInterface")
+        app.accessibilitySetValue(true, forAttribute: name)
+        app.accessibilitySetValue(true, forAttribute: NSAccessibility.Attribute(rawValue: "AXManualAccessibility"))
+    }
+
+    /// True if everything has a name.
+    static func reportControls() -> Bool {
+        print("VoiceOver finds \(controls) controls, \(nameless.count) of them without a name")
+        for item in nameless.sorted() { print("- \(item)") }
+        return controls > 0 && nameless.isEmpty
+    }
+
     private static func draw(_ view: NSView, as name: String, in folder: URL) {
+        listen(to: view, in: name)
         let size = view.bounds.size
         guard let bitmap = NSBitmapImageRep(
             bitmapDataPlanes: nil, pixelsWide: Int(size.width * 2), pixelsHigh: Int(size.height * 2),
