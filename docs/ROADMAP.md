@@ -20,14 +20,17 @@ Atoll is GPL-licensed, so none of its code or artwork may be copied here.
 
 The part no other notch app has: Boop is a little character who lives in the notch.
 
-- [ ] A face: two eyes that blink beside the camera when nothing else is going on
-- [ ] Eyes that follow the pointer when it is near
-- [ ] Bops along to music
-- [ ] Falls asleep after a while, wakes up when the notch is opened
-- [ ] Moods: tired at low battery, happy when charging, proud when a timer ends
-- [ ] Reacts to being clicked ("boop!") with a squish and a soft sound
+- [x] A face: two eyes that blink beside the camera when nothing else is going on
+- [x] Eyes that follow the pointer when it is near
+- [x] Bops along to music
+- [x] Falls asleep after a while, wakes up when the notch is opened
+- [x] Moods: tired at low battery, happy when charging, proud when a timer ends
+- [x] Reacts to being clicked ("boop!") with a squish and a soft sound
 - [ ] A choice of faces
-- [ ] An off switch, and stillness when Reduce Motion is on
+- [ ] Yawns before falling asleep
+- [ ] Tickling: something special after many boops in a row
+- [ ] Excited when a file is dragged close
+- [x] An off switch, and stillness when Reduce Motion is on
 
 ## Foundations
 
