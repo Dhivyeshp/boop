@@ -1,0 +1,42 @@
+# What's new
+
+## 0.4.0
+
+**New pages**
+- Today: the date, what is planned, what is due, and a button to join video calls
+- Tools: a mirror, a color picker, the weather, how busy your Mac is, and your Shortcuts
+- The timer page became Time: several timers of any length, focus sessions, a stopwatch and clocks for other cities
+
+**Boop**
+- Six colors of fur and four faces
+- Tickle it by booping it over and over, and watch it perk up when you drag a file close
+
+**Music**
+- Lyrics that follow the song (off until you turn them on)
+- The title of a new song shows for a moment
+- Swipe across the closed notch to skip (off until you turn it on)
+
+**Copied things and notes**
+- Pin, search, Quick Look, AirDrop and share what you copied
+- Choose apps Boop should never copy from, and keep things after quitting if you like
+- Search your notes, and ask Claude about something you copied
+
+**Alerts**
+- Microphone or camera in use, going offline, charging speed, low batteries of wireless devices
+- Off until you turn them on: Caps Lock and keyboard language, downloads, and reminders to take a break
+- Scripts can show a message too
+
+**Your way**
+- A bigger settings window
+- Three themes, three sizes, more or less bounce, a quiet mode, and pages in any order
+- Boop can update itself. It looks for a new version once a day, which you can turn off
+
+After updating, macOS may ask again for permissions you gave before, because Boop isn't signed with a paid developer account.
+
+## 0.3.0
+
+- A new, fluffy 3D Boop
+
+## 0.2.0
+
+- Quick notes, better music controls, questions that open in the Claude app, and less battery use
