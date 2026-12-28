@@ -1,5 +1,6 @@
 import AppKit
 import BoopCore
+import Combine
 import SwiftUI
 
 /// A see-through window over the notch that never takes focus from the app in use.
@@ -17,7 +18,26 @@ final class NotchPanel: NSPanel {
         ignoresMouseEvents = true
     }
 
-    override var canBecomeKey: Bool { true }
+    /// Whether typing goes here after a click. Only the chat needs that; elsewhere a click must leave the keyboard alone.
+    var takesKeyboard = false {
+        didSet {
+            guard oldValue, !takesKeyboard, isKeyWindow else { return }
+            // There is no way to hand the keyboard back except to leave the screen for a moment.
+            orderOut(nil)
+            orderFrontRegardless()
+        }
+    }
+
+    override var canBecomeKey: Bool { takesKeyboard }
+
+    /// These normally come from the Edit menu, which an app without a menu bar doesn't have.
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        if event.modifierFlags.intersection(.deviceIndependentFlagsMask).subtracting(.capsLock) == .command,
+           let action = ["x": #selector(NSText.cut(_:)), "c": #selector(NSText.copy(_:)), "v": #selector(NSText.paste(_:)),
+                         "a": #selector(NSText.selectAll(_:))][event.charactersIgnoringModifiers?.lowercased()],
+           firstResponder?.tryToPerform(action, with: nil) == true { return true }
+        return super.performKeyEquivalent(with: event)
+    }
 
     // AppKit otherwise pushes windows down below the menu bar.
     override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }
@@ -40,6 +60,8 @@ final class NotchController {
     let model: NotchModel
     private var monitor: Any?
     private var scrollMonitor: Any?
+    private var keyMonitor: Any?
+    private var pageWatcher: AnyCancellable?
     private var swipe = PageSwipe()
     private let dragBoard = NSPasteboard(name: .drag)
     private var dragCountAtPress = 0
@@ -66,6 +88,21 @@ final class NotchController {
             // Local monitors run on the main thread.
             MainActor.assumeIsolated { self?.scrolled(event) }
             return event
+        }
+        keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            let isHandled = MainActor.assumeIsolated { () -> Bool in
+                guard let self, event.keyCode == 53, event.window === self.panel, self.model.isExpanded else { return false } // Escape
+                self.close()
+                return true
+            }
+            return isHandled ? nil : event
+        }
+        // A published value is announced before it is set, so act a moment later.
+        pageWatcher = model.$page.dropFirst().removeDuplicates().sink { [weak self] _ in
+            Task { @MainActor in self?.pageTurned() }
+        }
+        NotificationCenter.default.addObserver(forName: NSWindow.didBecomeKeyNotification, object: panel, queue: .main) { [weak self] _ in
+            Task { @MainActor in self?.model.chat.focus() }
         }
         NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification,
                                                object: nil, queue: .main) { [weak self] _ in
@@ -143,6 +180,7 @@ final class NotchController {
         guard model.isExpanded, event.window === panel else { return }
         let step: Int
         if event.phase.isEmpty && event.momentumPhase.isEmpty {
+            if isOverLongText(event) { return } // there the wheel is for reading
             // Shift turns a wheel sideways, which scrolls the strip of copied things.
             step = event.scrollingDeltaX == 0 ? swipe.wheel(delta: event.scrollingDeltaY, now: Date()) : 0
         } else {
@@ -168,13 +206,27 @@ final class NotchController {
         return event.scrollingDeltaX < 0 ? visible.maxX < document.frame.maxX - 1 : visible.minX > document.frame.minX + 1
     }
 
+    private func isOverLongText(_ event: NSEvent) -> Bool {
+        guard let hit = panel.contentView?.hitTest(event.locationInWindow),
+              let list = (hit as? NSScrollView) ?? hit.enclosingScrollView, let document = list.documentView else { return false }
+        return document.frame.height > list.documentVisibleRect.height + 1
+    }
+
     // MARK: Opening and closing
+
+    /// Going to the chat is a wish to type. Opening the notch by accident while it shows the chat is not,
+    /// so then it takes a click.
+    private func pageTurned() {
+        panel.takesKeyboard = model.isExpanded && model.page == .chat
+        if panel.takesKeyboard { panel.makeKey() }
+    }
 
     private func open() {
         if isDraggingFiles { model.page = .clips }
         model.isExpanded = true
         hoveredSize = model.openSize
         panel.ignoresMouseEvents = false
+        panel.takesKeyboard = model.page == .chat
         NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
         leaveTimer = Timer.scheduledTimer(withTimeInterval: 0.05, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.closeIfPointerLeft() }
@@ -186,11 +238,17 @@ final class NotchController {
         let pointer = NSEvent.mouseLocation
         if model.geometry.isOverOpen(pointer, size: model.openSize) { hoveredSize = model.openSize }
         // Stay open while a button is held: the progress bar may be mid-drag.
-        guard model.isExpanded, NSEvent.pressedMouseButtons == 0,
+        // While typing, only Escape or a click elsewhere closes it.
+        guard model.isExpanded, !panel.isKeyWindow, NSEvent.pressedMouseButtons == 0,
               !model.geometry.isOverOpen(pointer, size: hoveredSize) else { return }
+        close()
+    }
+
+    private func close() {
         leaveTimer?.invalidate()
         leaveTimer = nil
         panel.ignoresMouseEvents = true
+        panel.takesKeyboard = false
         model.isExpanded = false
     }
 }
