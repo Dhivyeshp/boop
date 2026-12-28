@@ -21,7 +21,8 @@ Free. macOS 13 or later, Apple silicon and Intel. Works on Macs without a notch 
 2. Open it. macOS stops it the first time, because Boop isn't signed with a paid Apple developer account. Click **Done**.
 3. Go to **System Settings > Privacy & Security**, scroll down and click **Open Anyway**.
 
-Boop looks for new versions once a day. To let it install them too, turn on **Install updates by itself** in Settings > General.
+Boop looks for new versions once a day. To let it install them too, open Boop's settings with the gear in the notch, and turn on
+**Install updates by itself** at the bottom of General.
 
 To remove it, quit Boop from the menu bar and drag it to the Trash.
 
