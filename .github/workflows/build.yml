@@ -25,6 +25,9 @@ jobs:
           done
       - name: Boop moves when it should, and only then
         run: |
+          # Runners also ask for less motion, and then Boop rightly holds still.
+          sudo defaults write com.apple.universalaccess reduceMotion -bool false || true
+          defaults write com.apple.universalaccess reduceMotion -bool false || true
           BOOP_FRAMES=1 .build/debug/Boop --demo boop > frames.log & demo=$!
           for _ in $(seq 40); do grep -q "Frames a second" frames.log && break; sleep 0.5; done
           kill $demo
@@ -47,10 +50,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: UNIVERSAL=1 ./scripts/build-app.sh && lipo -archs build/Boop.app/Contents/MacOS/Boop
+      - name: Allow motion, so that what follows is measured with it
+        run: |
+          sudo defaults write com.apple.universalaccess reduceMotion -bool false || true
+          defaults write com.apple.universalaccess reduceMotion -bool false || true
       - name: The app starts and stays up
         run: open -a TextEdit README.md; open build/Boop.app && sleep 6 && pgrep -x Boop && mkdir -p build/first && screencapture -x build/first/launch.png
       - name: It is quiet when nothing happens
         run: |
+          osascript -l JavaScript -e 'ObjC.import("AppKit"); "Motion reduced: " + $.NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion'
           usage() { top -l 2 -s 12 -pid "$(pgrep -x Boop)" -stats cpu | tail -1 | tr -d ' '; }
           echo "Processor use with the tour open: $(usage)%"
           pkill -x Boop; sleep 1
