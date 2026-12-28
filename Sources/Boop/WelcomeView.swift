@@ -10,6 +10,7 @@ struct WelcomeView: View {
     @State private var hasFoundNotch = false
     let finish: () -> Void
     @Environment(\.accessibilityReduceMotion) private var isStill
+    @Environment(\.accessibilityReduceTransparency) private var isOpaque
 
     init(model: NotchModel, step: Step = .hello, finish: @escaping () -> Void) {
         self.model = model
@@ -29,7 +30,7 @@ struct WelcomeView: View {
             .frame(height: step == .choose ? 104 : 210)
 
             VStack(spacing: 10) {
-                Text(title).font(.system(size: 26, weight: .bold, design: .rounded))
+                Text(title).font(.system(size: 26, weight: .semibold))
                 Text(words).font(.system(size: 14)).foregroundStyle(.white.opacity(0.7)).lineSpacing(3)
                 if step == .choose { Choices(model: model).padding(.top, 10) }
             }
@@ -46,8 +47,9 @@ struct WelcomeView: View {
         .frame(width: WelcomeWindow.size.width, height: WelcomeWindow.size.height)
         .background {
             ZStack {
-                Color.black
-                RadialGradient(colors: [.pink.opacity(0.34), .clear], center: UnitPoint(x: 0.5, y: 1.15), startRadius: 0, endRadius: 420)
+                BehindWindowBlur()
+                Color.black.opacity(isOpaque ? 1 : 0.42)
+                RadialGradient(colors: [.white.opacity(0.13), .clear], center: UnitPoint(x: 0.2, y: -0.1), startRadius: 0, endRadius: 460)
             }
         }
         .foregroundStyle(.white)
@@ -169,7 +171,6 @@ private struct Choices: View {
         }
         .toggleStyle(.switch)
         .controlSize(.small)
-        .tint(.pink)
         .padding(.vertical, 9)
     }
 }

@@ -19,7 +19,8 @@ final class WelcomeWindow: NSObject, NSWindowDelegate {
             window.titlebarAppearsTransparent = true
             window.isMovableByWindowBackground = true
             window.isReleasedWhenClosed = false
-            window.backgroundColor = .black
+            window.isOpaque = false
+            window.backgroundColor = .clear
             window.appearance = NSAppearance(named: .darkAqua)
             let view = NSHostingView(rootView: WelcomeView(model: model) { [weak window] in window?.close() })
             view.sizingOptions = [] // or it makes the window taller by the hidden title bar
