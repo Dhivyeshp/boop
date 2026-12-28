@@ -37,6 +37,13 @@ public enum Activity: Equatable, Sendable {
         }
     }
 
+    var isImportant: Bool {
+        switch self {
+        case .timerDone, .event, .lowBattery, .volume, .brightness: return true
+        default: return false
+        }
+    }
+
     /// Both sides are equally wide, so long texts are cut off rather than reaching far into the menu bar.
     static func width(for text: String) -> CGFloat { min(max(CGFloat(text.count) * 6.6 + 22, 58), 170) }
 }
@@ -82,6 +89,8 @@ public struct ActivityArbiter: Sendable {
     public var isMusicPlaying = false
     public var hasTimer = false
     public var hasFace = false
+    /// Only what matters now: timers, events, low battery and the keys being pressed.
+    public var isQuiet = false
     public var eventStart: Date?
     public var download: Activity?
     private var transient: Activity?
@@ -90,6 +99,7 @@ public struct ActivityArbiter: Sendable {
     public init() {}
 
     public mutating func show(_ activity: Activity, for seconds: TimeInterval, now: Date) {
+        if isQuiet, !activity.isImportant { return }
         transient = activity
         expires = now.addingTimeInterval(seconds)
     }
@@ -98,6 +108,7 @@ public struct ActivityArbiter: Sendable {
         if let transient, now < expires { return transient }
         if hasTimer { return .timer }
         if let eventStart, HeadsUp.isDue(for: eventStart, at: now) { return .event }
+        if isQuiet { return .none }
         if let download { return download }
         if isMusicPlaying { return .music }
         return hasFace ? .face : .none

@@ -63,6 +63,17 @@ final class NotchTests: XCTestCase {
         XCTAssertEqual(arbiter.current(at: now), .timer)
     }
 
+    func testQuietLeavesOnlyWhatMatters() {
+        var arbiter = ActivityArbiter()
+        (arbiter.isMusicPlaying, arbiter.hasFace, arbiter.isQuiet) = (true, true, true)
+        arbiter.show(.headphones(name: "a"), for: 3, now: now)
+        XCTAssertEqual(arbiter.current(at: now), .none)
+        arbiter.show(.lowBattery(percent: 10), for: 3, now: now)
+        XCTAssertEqual(arbiter.current(at: now), .lowBattery(percent: 10))
+        arbiter.hasTimer = true
+        XCTAssertEqual(arbiter.current(at: now.addingTimeInterval(4)), .timer)
+    }
+
     func testLongMessagesStillFit() {
         let text = String(repeating: "a", count: 300)
         XCTAssertLessThan(macBook.closedSize(for: .notice(symbol: "bell", text: text)).width, NotchGeometry.windowSize.width - 20)
