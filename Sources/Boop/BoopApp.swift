@@ -15,7 +15,7 @@ struct BoopApp {
         if let flag = CommandLine.arguments.firstIndex(of: "--demo"), CommandLine.arguments.count > flag + 1 {
             let app = NSApplication.shared
             app.setActivationPolicy(.accessory)
-            Snapshots.demo(page: ["timer": .timer, "clips": .clips, "boop": .boop][CommandLine.arguments[flag + 1]] ?? .music)
+            Snapshots.demo(page: ["timer": .timer, "clips": .clips, "chat": .chat, "boop": .boop][CommandLine.arguments[flag + 1]] ?? .music)
             return
         }
         #endif
@@ -34,6 +34,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let faceItem = NSMenuItem(title: "Show Boop's Face", action: #selector(toggleFace), keyEquivalent: "")
     private let clipsItem = NSMenuItem(title: "Keep What I Copy", action: #selector(toggleClips), keyEquivalent: "")
     private let eventItem = NSMenuItem(title: "Show Next Calendar Event", action: #selector(toggleEvent), keyEquivalent: "")
+    private let keyItem = NSMenuItem(title: "Remove Claude Key…", action: #selector(removeKey), keyEquivalent: "")
     private let loginItem = NSMenuItem(title: "Open at Login", action: #selector(toggleLogin), keyEquivalent: "")
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -44,7 +45,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                                      accessibilityDescription: "Boop")
         let menu = NSMenu()
         menu.delegate = self
-        for item in [faceItem, clipsItem, popUpsItem, eventItem, loginItem] {
+        for item in [faceItem, clipsItem, popUpsItem, eventItem, keyItem, loginItem] {
             item.target = self
             menu.addItem(item)
         }
@@ -59,6 +60,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         faceItem.state = Settings.showsFace ? .on : .off
         clipsItem.state = Settings.keepsClips ? .on : .off
         eventItem.state = Settings.showsNextEvent ? .on : .off
+        keyItem.isHidden = controller?.model.chat.hasKey != true
         loginItem.state = SMAppService.mainApp.status == .enabled ? .on : .off
     }
 
@@ -84,6 +86,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             NSApp.activate(ignoringOtherApps: true)
             alert.runModal()
         }
+    }
+
+    @objc private func removeKey() {
+        let alert = NSAlert()
+        alert.messageText = "Remove your Claude API key?"
+        alert.informativeText = "It is deleted from this Mac's Keychain, and the current chat is cleared. The key itself keeps working until you delete it in the Claude Console."
+        alert.addButton(withTitle: "Remove")
+        alert.addButton(withTitle: "Cancel")
+        NSApp.activate(ignoringOtherApps: true)
+        if alert.runModal() == .alertFirstButtonReturn { controller?.model.chat.removeKey() }
     }
 
     @objc private func toggleLogin() {
