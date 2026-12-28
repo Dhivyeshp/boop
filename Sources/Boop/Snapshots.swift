@@ -54,6 +54,32 @@ enum Snapshots {
         saveMotion(.sample(activity: .music, song: song, artwork: cover), in: folder)
     }
 
+    /// Shows the open notch on screen over a busy background until the process is stopped. Glass needs the
+    /// real screen to be judged, because the blur is made by the window server.
+    static func demo(page: Page) {
+        let now = Date()
+        let song = NowPlaying(player: .music, scriptOutput: "playing\nSong Title\nSome Artist\nAlbum\n214\n83", now: now)
+        let model = NotchModel.sample(song: song, artwork: NSImage(data: samplePicture()))
+        model.clipboard.setSample([.text("Remember to bring the charger on Friday"), .text("https://example.com/page"), .image(samplePicture())])
+        model.page = page
+        model.isExpanded = true
+        let screen = NSScreen.screens[0].frame
+        let back = NSWindow(contentRect: screen, styleMask: .borderless, backing: .buffered, defer: false)
+        back.level = .floating
+        back.contentView = NSHostingView(rootView: ZStack {
+            LinearGradient(colors: [.cyan, .white, .pink, .yellow], startPoint: .leading, endPoint: .trailing)
+            Text(String(repeating: "The quick brown fox jumps over the lazy dog. ", count: 60)).font(.system(size: 22, weight: .bold))
+                .foregroundStyle(.black)
+        }.ignoresSafeArea())
+        back.orderFrontRegardless()
+        let panel = NotchPanel()
+        panel.contentView = NSHostingView(rootView: NotchView(model: model))
+        let size = NotchGeometry.expandedSize
+        panel.setFrame(CGRect(x: screen.midX - size.width / 2, y: screen.maxY - size.height, width: size.width, height: size.height), display: true)
+        panel.orderFrontRegardless()
+        NSApplication.shared.run()
+    }
+
     private static func samplePicture() -> Data {
         let image = NSImage(size: CGSize(width: 300, height: 200), flipped: false) { rect in
             NSGradient(starting: .systemOrange, ending: .systemPurple)?.draw(in: rect, angle: 60)

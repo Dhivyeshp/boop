@@ -9,6 +9,14 @@ jobs:
       - uses: actions/checkout@v4
       - run: swift test
       - run: swift run Boop --snapshots build/snapshots
+      - name: Photograph the open notch on a real screen
+        run: |
+          for page in music timer clips; do
+            .build/debug/Boop --demo $page & demo=$!
+            sleep 3
+            screencapture -x build/snapshots/screen-$page.png || echo "No screen to capture"
+            kill $demo
+          done
       - run: ./scripts/build-app.sh
       - name: The app starts and stays up
         run: open build/Boop.app && sleep 5 && pgrep -x Boop

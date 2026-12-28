@@ -12,6 +12,12 @@ struct BoopApp {
             Snapshots.write(to: URL(fileURLWithPath: CommandLine.arguments[flag + 1]))
             return
         }
+        if let flag = CommandLine.arguments.firstIndex(of: "--demo"), CommandLine.arguments.count > flag + 1 {
+            let app = NSApplication.shared
+            app.setActivationPolicy(.accessory)
+            Snapshots.demo(page: ["timer": .timer, "clips": .clips][CommandLine.arguments[flag + 1]] ?? .music)
+            return
+        }
         #endif
         let app = NSApplication.shared
         app.delegate = delegate
