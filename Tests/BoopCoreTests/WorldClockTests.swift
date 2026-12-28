@@ -24,4 +24,22 @@ final class WorldClockTests: XCTestCase {
         XCTAssertTrue(WorldClock.search("york").contains { $0.city == "New York" })
         XCTAssertTrue(WorldClock.search("  ").isEmpty)
     }
+
+    func testCitiesWithoutAZoneOfTheirOwn() {
+        let dallas = WorldClock.search("dallas").first
+        XCTAssertEqual(dallas?.city, "Dallas")
+        XCTAssertEqual(dallas?.zone.identifier, "America/Chicago")
+        XCTAssertEqual(dallas.flatMap { WorldClock($0.id) }, dallas, "it comes back from the settings")
+        XCTAssertNotEqual(dallas, WorldClock("America/Chicago"))
+        XCTAssertEqual(WorldClock.search("medellín").first?.city, "Medellin")
+        XCTAssertTrue(WorldClock.search("worth").contains { $0.city == "Fort Worth" })
+    }
+
+    func testEveryCityIsInARealZoneAndThereOnce() {
+        XCTAssertGreaterThan(Cities.all.count, 200)
+        for city in Cities.all { XCTAssertNotNil(WorldClock(city.zone + "#" + city.name), city.name) }
+        XCTAssertEqual(Set(Cities.all.map(\.name)).count, Cities.all.count)
+        XCTAssertEqual(WorldClock.search("montreal").count, 1)
+        XCTAssertEqual(WorldClock.search("norfolk").count, 2, "the island and the one in Virginia")
+    }
 }

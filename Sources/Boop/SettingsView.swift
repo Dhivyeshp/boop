@@ -396,8 +396,11 @@ private struct TimeSettings: View {
             }
             if time.clocks.count < TimeModel.mostClocks {
                 Row(title: "Add a city") { TextField("Tokyo", text: $search).textFieldStyle(.roundedBorder).frame(width: 150) }
+                if search.count > 2, WorldClock.search(search).isEmpty {
+                    Row(title: "No city by that name", detail: "Try a bigger one nearby.") { EmptyView() }
+                }
                 ForEach(WorldClock.search(search)) { clock in
-                    Row(title: clock.city, detail: clock.id) {
+                    Row(title: clock.city, detail: clock.zone.identifier.replacingOccurrences(of: "_", with: " ")) {
                         Button("Add") {
                             time.add(clock)
                             search = ""

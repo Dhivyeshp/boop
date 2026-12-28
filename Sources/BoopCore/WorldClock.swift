@@ -3,16 +3,17 @@ import Foundation
 /// The time somewhere else.
 public struct WorldClock: Identifiable, Equatable, Sendable {
     public let zone: TimeZone
-    public var id: String { zone.identifier }
+    public let city: String
+    /// The zone, followed by the city when the zone isn't named after it: "America/Chicago#Dallas".
+    public let id: String
 
-    public init?(_ identifier: String) {
-        guard let zone = TimeZone(identifier: identifier), identifier.contains("/") else { return nil }
+    public init?(_ id: String) {
+        let parts = id.split(separator: "#", maxSplits: 1).map(String.init)
+        guard let name = parts.first, name.contains("/"), let zone = TimeZone(identifier: name) else { return nil }
         self.zone = zone
-    }
-
-    /// "America/Argentina/Buenos_Aires" becomes "Buenos Aires".
-    public var city: String {
-        (zone.identifier.split(separator: "/").last.map(String.init) ?? "").replacingOccurrences(of: "_", with: " ")
+        self.id = id
+        // "America/Argentina/Buenos_Aires" becomes "Buenos Aires".
+        city = parts.count > 1 ? parts[1] : (name.split(separator: "/").last.map(String.init) ?? "").replacingOccurrences(of: "_", with: " ")
     }
 
     /// "Tomorrow, +9 h"; just "Same time" when it is.
@@ -26,13 +27,19 @@ public struct WorldClock: Identifiable, Equatable, Sendable {
         return (days > 0 ? "Tomorrow, " : days < 0 ? "Yesterday, " : "") + (minutes > 0 ? "+" : "-") + amount + " h"
     }
 
-    /// Cities whose name, or region, starts a word with what was typed.
+    private static let known: [WorldClock] = {
+        let zones = TimeZone.knownTimeZoneIdentifiers.compactMap(WorldClock.init), named = Set(zones.map(\.city))
+        // Systems differ in which zones they list, such as Montreal's.
+        return zones + Cities.all.filter { !named.contains($0.name) }.compactMap { WorldClock($0.zone + "#" + $0.name) }
+    }()
+
+    /// Cities with a word in their name that starts with what was typed.
     public static func search(_ text: String, limit: Int = 6) -> [WorldClock] {
-        let wanted = text.trimmingCharacters(in: .whitespaces).lowercased()
+        func plain(_ text: String) -> String { text.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil) }
+        let wanted = plain(text.trimmingCharacters(in: .whitespaces))
         guard !wanted.isEmpty else { return [] }
-        let all = TimeZone.knownTimeZoneIdentifiers.compactMap(WorldClock.init)
-        let byCity = all.filter { $0.city.lowercased().hasPrefix(wanted) }
-        let rest = all.filter { !$0.city.lowercased().hasPrefix(wanted) && $0.city.lowercased().contains(" " + wanted) }
+        let byCity = known.filter { plain($0.city).hasPrefix(wanted) }
+        let rest = known.filter { !plain($0.city).hasPrefix(wanted) && plain($0.city).contains(" " + wanted) }
         return Array((byCity + rest).prefix(limit))
     }
 }
