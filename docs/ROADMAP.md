@@ -46,6 +46,7 @@ The part no other notch app has: Boop is a little character who lives in the not
 - [ ] Signed and notarized builds
 - [ ] Automatic updates
 - [x] Universal build for Intel Macs
+- [x] A site with a download button
 - [ ] A disk image to download
 
 ## Look and feel
