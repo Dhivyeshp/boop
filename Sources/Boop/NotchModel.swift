@@ -83,6 +83,10 @@ final class NotchModel: ObservableObject {
     let keepAwake = KeepAwake()
     let notes = NotesModel()
     private let batteryMonitor = BatteryMonitor()
+    let time = TimeModel()
+    let tools = ToolsModel()
+    let alerts = Alerts()
+    let updater = Updater()
     let volumeMonitor = VolumeMonitor()
     let calendar = CalendarMonitor()
     private let brightness = BrightnessControl()
@@ -117,10 +121,6 @@ final class NotchModel: ObservableObject {
         volumeMonitor.onChange = { [weak self] level, muted in
             self?.flash(.volume(level: level, muted: muted), for: 1.5)
         }
-    let time = TimeModel()
-    let tools = ToolsModel()
-    let alerts = Alerts()
-    let updater = Updater()
         volumeMonitor.onHeadphones = { [weak self] name in
             self?.flash(.headphones(name: name), for: 3)
         }
@@ -132,6 +132,19 @@ final class NotchModel: ObservableObject {
         levelKeys.onKey = { [weak self] key, fine in self?.pressed(key, fine: fine) ?? false }
 
         powerWatch = face.$power.sink { [weak self] in self?.clipboard.setInterval($0.clipboardInterval) }
+        tools.say = { [weak self] in self?.flash(.notice(symbol: $0, text: $1), for: 4) }
+        alerts.say = tools.say
+        updater.onFind = { [weak self] in self?.flash(.notice(symbol: "sparkles", text: "Boop \($0.version) is out"), for: 6) }
+        alerts.onDownload = { [weak self] in
+            self?.arbiter.download = $0
+            self?.refreshActivity()
+        }
+        alerts.onQuarterHour = { [weak self] in
+            guard Settings.alertsDevices, let tools = self?.tools else { return }
+            Task { await tools.refreshDevices() }
+        }
+        time.onChange = { [weak self] in self?.timerChanged() }
+        time.onRing = { [weak self] in self?.rang($0, isReminder: $1) }
         face.start()
         notes.start()
         updateFace()
@@ -175,19 +188,6 @@ final class NotchModel: ObservableObject {
     func turnPage(by step: Int) -> Bool {
         guard let next = pages.neighbor(of: page.rawValue, by: step).flatMap(Page.init) else { return false }
         page = next
-        tools.say = { [weak self] in self?.flash(.notice(symbol: $0, text: $1), for: 4) }
-        alerts.say = tools.say
-        updater.onFind = { [weak self] in self?.flash(.notice(symbol: "sparkles", text: "Boop \($0.version) is out"), for: 6) }
-        alerts.onDownload = { [weak self] in
-            self?.arbiter.download = $0
-            self?.refreshActivity()
-        }
-        alerts.onQuarterHour = { [weak self] in
-            guard Settings.alertsDevices, let tools = self?.tools else { return }
-            Task { await tools.refreshDevices() }
-        }
-        time.onChange = { [weak self] in self?.timerChanged() }
-        time.onRing = { [weak self] in self?.rang($0, isReminder: $1) }
         return true
     }
 
