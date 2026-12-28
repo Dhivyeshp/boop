@@ -1,5 +1,9 @@
 # What's new
 
+## 0.5.2
+
+- Clocks for many more cities, such as Dallas, Boston and Mumbai
+
 ## 0.5.1
 
 - Boop can install updates by itself, while you're away and no timer runs. Switch it on in Settings > General
