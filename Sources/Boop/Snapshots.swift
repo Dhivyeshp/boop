@@ -111,7 +111,7 @@ enum Snapshots {
             await pause(0.3)
             print("Chat test: key window \(panel.isKeyWindow), draft \"\(model.chat.draft)\"")
             press("\r", code: 36)
-            await pause(1.5)
+            for _ in 0..<20 where model.chat.conversation.turns.last?.state != .done { await pause(0.2) }
             print("Chat test: \(model.chat.conversation.turns.map { "\($0.question) -> \($0.answer) (\($0.state))" })")
             fflush(stdout)
         }
