@@ -191,6 +191,9 @@ jobs:
         with:
           name: Boop
       - if: steps.version.outputs.new
-        run: gh release create "$TAG" Boop.zip Boop.dmg --target "$GITHUB_SHA" --title "Boop ${TAG#v}" --generate-notes
+        run: |
+          awk -v v="## ${TAG#v}" '$0 == v { on = 1; next } /^## / { on = 0 } on' CHANGELOG.md > notes.md
+          grep -q . notes.md || { echo "CHANGELOG.md says nothing about $TAG"; exit 1; }
+          gh release create "$TAG" Boop.zip Boop.dmg --target "$GITHUB_SHA" --title "Boop ${TAG#v}" --notes-file notes.md
         env:
           TAG: ${{ steps.version.outputs.tag }}
