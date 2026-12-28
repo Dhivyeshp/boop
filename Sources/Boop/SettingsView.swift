@@ -314,7 +314,7 @@ private struct LookSettings: View {
         }
         Card(title: "The small face in the notch") {
             SwitchRow(title: "Show it", detail: "When nothing else is going on.", isOn: Settings.showsFace) { model.setShowsFace($0); model.settingsChanged() }
-            ChoiceRow(title: "Place", detail: "Anything else, like music, still shows beside the camera.", options: [(true, "In the middle"), (false, "Beside the camera")], value: Settings.centersFace) { Settings.centersFace = $0; model.settingsChanged() }
+            ChoiceRow(title: "Place", detail: "Anything else, like music, still shows beside the camera.", options: [(false, "Left of the camera"), (true, "Under the camera")], value: Settings.centersFace) { Settings.centersFace = $0; model.settingsChanged() }
             ChoiceRow(title: "Face", options: FaceStyle.allCases.map { ($0, $0.title) }, value: face.style) { face.style = $0 }
             ColorRow(title: "Color", detail: "White follows the song's cover.", choices: ["#FFFFFF", "#FF8FB1", "#C084FC", "#60A5FA", "#34D399", "#FACC15"], value: face.color) { face.color = $0 }
         }

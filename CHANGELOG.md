@@ -3,6 +3,7 @@
 ## 0.5.2
 
 - Clocks for many more cities, such as Dallas, Boston and Mumbai
+- The small face is back to the left of the camera. To keep it under the camera, choose that in Settings > Look > Place
 
 ## 0.5.1
 

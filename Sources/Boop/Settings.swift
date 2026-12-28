@@ -89,7 +89,7 @@ enum Settings {
     @Stored("showsLyrics") static var showsLyrics = false
     @Stored("swipesSongs") static var swipesSongs = false
     @Stored("boops") static var boops = 0
-    @Stored("centersFace") static var centersFace = true
+    @Stored("centersFace") static var centersFace = false
     @Stored("hidesFace") private static var hidesFace = false
     static var showsFace: Bool {
         get { !hidesFace }
