@@ -39,7 +39,9 @@ struct NotchShape: Shape {
 
 private enum Motion {
     /// Opening has a slight bounce. Closing has none: it would dip inside the real notch.
-    static let open = Animation.spring(response: 0.42, dampingFraction: 0.8)
+    static func open(bounce: Double) -> Animation { .spring(response: 0.42, dampingFraction: 1 - bounce) }
+    /// For Reduce Motion: there and gone, with nothing swinging.
+    static let still = Animation.easeOut(duration: 0.12)
     static let close = Animation.spring(response: 0.36, dampingFraction: 1)
     static let activity = Animation.spring(response: 0.4, dampingFraction: 0.86)
 
@@ -53,6 +55,7 @@ private enum Motion {
 
 struct NotchView: View {
     @ObservedObject var model: NotchModel
+    @Environment(\.accessibilityReduceMotion) private var isStill
 
     var body: some View {
         let expanded = model.openSize
@@ -80,10 +83,10 @@ struct NotchView: View {
         .ignoresSafeArea()
         .environment(\.colorScheme, .dark)
         .symbolRenderingMode(.monochrome) // icons take exactly the color they are given
-        .animation(model.isExpanded ? Motion.open : Motion.close, value: model.isExpanded)
-        .animation(Motion.activity, value: model.activity)
-        .animation(Motion.activity, value: model.event == nil)
-        .animation(.spring(response: 0.36, dampingFraction: 0.86), value: model.page)
+        .animation(isStill ? Motion.still : model.isExpanded ? Motion.open(bounce: Settings.bounce) : Motion.close, value: model.isExpanded)
+        .animation(isStill ? Motion.still : Motion.activity, value: model.activity)
+        .animation(isStill ? Motion.still : Motion.activity, value: model.event == nil)
+        .animation(isStill ? nil : .spring(response: 0.36, dampingFraction: 0.86), value: model.page)
     }
 }
 
