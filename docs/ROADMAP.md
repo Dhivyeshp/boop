@@ -65,11 +65,11 @@ The part no other notch app has: Boop is a little character who lives in the not
 
 ## Music
 
-- [ ] Shuffle, repeat and like
-- [ ] Choose the sound output
-- [ ] Volume slider on the player
+- [x] Shuffle, repeat and favorites
+- [x] Choose the sound output
+- [x] Volume slider on the player
 - [ ] Peek at the title when the song changes
-- [ ] Click the cover to open the player
+- [x] Click the cover to open the player
 - [ ] Bars that follow the actual sound
 - [ ] Lyrics
 - [ ] Media from browsers and other apps, if macOS allows it
