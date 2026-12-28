@@ -29,9 +29,22 @@ cat > "$app/Contents/Info.plist" <<'PLIST'
     <key>NSAppleEventsUsageDescription</key>
     <string>Boop shows the current song and its artwork, and lets you control it.</string>
     <key>NSCalendarsUsageDescription</key>
-    <string>Boop shows your next event in the notch.</string>
+    <string>Boop shows today's events in the notch.</string>
     <key>NSCalendarsFullAccessUsageDescription</key>
-    <string>Boop shows your next event in the notch.</string>
+    <string>Boop shows today's events in the notch.</string>
+    <key>NSRemindersUsageDescription</key>
+    <string>Boop shows what is due today and lets you tick it off.</string>
+    <key>NSRemindersFullAccessUsageDescription</key>
+    <string>Boop shows what is due today and lets you tick it off.</string>
+    <key>NSCameraUsageDescription</key>
+    <string>Boop has a mirror to check yourself before a call. Nothing is recorded.</string>
+    <key>NSDownloadsFolderUsageDescription</key>
+    <string>Boop shows downloads that are still coming in.</string>
+    <key>CFBundleURLTypes</key>
+    <array><dict>
+        <key>CFBundleURLName</key><string>app.boop.Boop</string>
+        <key>CFBundleURLSchemes</key><array><string>boop</string></array>
+    </dict></array>
 </dict>
 </plist>
 PLIST
