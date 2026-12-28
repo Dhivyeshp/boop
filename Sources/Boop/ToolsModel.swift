@@ -20,7 +20,10 @@ final class ToolsModel: ObservableObject {
     private var assistantAt = Date.distantPast
     private let sampler = NSColorSampler()
 
+    private var isSample = false
+
     func setVisible(_ on: Bool) {
+        guard !isSample else { return }
         usage.setWatching(on)
         guard on else { return mirror.turnOff() }
         refreshWeather()
@@ -128,6 +131,7 @@ final class ToolsModel: ObservableObject {
 
     #if DEBUG
     func setSample() {
+        isSample = true
         weather = Weather(Data(#"{"current":{"temperature_2m":18.6,"weather_code":2,"is_day":1},"daily":{"temperature_2m_max":[21.2],"temperature_2m_min":[9]}}"#.utf8))
         usage.setSample()
         devices = [.init(name: "AirPods Pro", percent: 72), .init(name: "Magic Mouse", percent: 14)]

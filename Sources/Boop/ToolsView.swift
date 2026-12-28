@@ -16,6 +16,8 @@ struct ToolsView: View {
             }
         }
         .onChange(of: isVisible) { tools.setVisible($0) }
+        .onAppear { tools.setVisible(isVisible) }
+        .onDisappear { tools.setVisible(false) }
     }
 
     private func tile<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
