@@ -41,6 +41,7 @@ enum Snapshots {
         dropping.isExpanded = true
         dropping.isDropTarget = true
         save(dropping, as: "clips-drop", in: folder)
+        saveMotion(.sample(activity: .music, song: song), in: folder)
     }
 
     private static func samplePicture() -> Data {
@@ -52,9 +53,38 @@ enum Snapshots {
             .representation(using: .png, properties: [:]) ?? Data()
     }
 
+    /// Frames of the notch opening and closing, to check that nothing jumps on the way.
+    private static func saveMotion(_ model: NotchModel, in folder: URL) {
+        let (window, view) = makeWindow(model)
+        window.orderFrontRegardless()
+        wait(0.3)
+        for (name, expanded) in [("motion-open", true), ("motion-close", false)] {
+            let start = Date()
+            model.isExpanded = expanded
+            for step in 1...8 {
+                wait(max(0.005, start.addingTimeInterval(Double(step) * 0.05).timeIntervalSinceNow))
+                let elapsed = Int(Date().timeIntervalSince(start) * 1_000)
+                draw(view, as: "\(name)-\(step)-\(elapsed)ms", in: folder)
+            }
+            wait(0.6)
+        }
+        window.close()
+    }
+
     private static func save(_ model: NotchModel, as name: String, in folder: URL) {
+        let (window, view) = makeWindow(model)
+        wait(0.3)
+        draw(view, as: name, in: folder)
+        window.close()
+    }
+
+    private static func wait(_ seconds: TimeInterval) {
+        RunLoop.main.run(until: Date().addingTimeInterval(seconds))
+    }
+
+    /// A real window rather than ImageRenderer, which leaves scroll views blank.
+    private static func makeWindow(_ model: NotchModel) -> (NSWindow, NSView) {
         let size = NotchGeometry.expandedSize
-        // A real window rather than ImageRenderer, which leaves scroll views blank.
         let view = NSHostingView(rootView: NotchView(model: model)
             .frame(width: size.width, height: size.height)
             .background(Color(red: 0.55, green: 0.65, blue: 0.85)))
@@ -63,7 +93,11 @@ enum Snapshots {
         window.isReleasedWhenClosed = false
         window.contentView = view
         view.layoutSubtreeIfNeeded()
-        RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+        return (window, view)
+    }
+
+    private static func draw(_ view: NSView, as name: String, in folder: URL) {
+        let size = view.bounds.size
         guard let bitmap = NSBitmapImageRep(
             bitmapDataPlanes: nil, pixelsWide: Int(size.width * 2), pixelsHigh: Int(size.height * 2),
             bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
