@@ -37,10 +37,14 @@ final class MusicMonitor: ObservableObject {
     @Published private(set) var artwork: NSImage? {
         didSet { tint = artwork?.tint.map { Color($0) } ?? .white }
     }
+    @Published private(set) var lyrics: Lyrics?
+    private var lyricsTrackID: String?
     /// The accent color of the current cover; white without one.
     @Published private(set) var tint = Color.white
     var onChange: ((NowPlaying?) -> Void)?
 
+    /// The side a new song slides in from.
+    private(set) var cameFrom = Edge.trailing
     private var artworkTrackID: String?
     /// Commands go out one after another, so quick clicks arrive in order.
     private var sending: Task<Void, Never>?
@@ -100,9 +104,22 @@ final class MusicMonitor: ObservableObject {
         if new?.trackID != song?.trackID {
             artwork = nil
             artworkTrackID = nil
+            lyrics = nil
         }
         song = new
+        findLyrics()
         onChange?(new)
+    }
+
+    /// Asks for the words once per song, and only if that is turned on.
+    private func findLyrics() {
+        guard Settings.showsLyrics, let song, song.isPlaying, lyricsTrackID != song.trackID, song.duration > 0, let url = Lyrics.url(for: song) else { return }
+        lyricsTrackID = song.trackID
+        lyrics = nil
+        Task {
+            let found = await Web.get(url).flatMap(Lyrics.parse)
+            if self.song?.trackID == song.trackID { lyrics = found }
+        }
     }
 
     private func loadArtwork(for song: NowPlaying) async {
@@ -135,7 +152,8 @@ final class MusicMonitor: ObservableObject {
     }
 
     #if DEBUG
-    func setSample(_ song: NowPlaying?, artwork: NSImage?) {
+    func setSample(_ song: NowPlaying?, artwork: NSImage?, lyrics: Lyrics? = nil) {
+        self.lyrics = lyrics
         self.song = song
         self.artwork = artwork
     }
@@ -144,8 +162,15 @@ final class MusicMonitor: ObservableObject {
     // MARK: Controls
 
     func playPause() { send("playpause") }
-    func next() { send("next track") }
-    func previous() { send("previous track") }
+    func next() {
+        cameFrom = .trailing
+        send("next track")
+    }
+
+    func previous() {
+        cameFrom = .leading
+        send("previous track")
+    }
 
     func seek(to seconds: TimeInterval) {
         song?.position = seconds

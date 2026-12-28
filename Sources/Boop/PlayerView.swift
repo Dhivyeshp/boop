@@ -6,6 +6,13 @@ struct PlayerView: View {
     @ObservedObject var music: MusicMonitor
     @ObservedObject var sound: VolumeMonitor
     let isVisible: Bool
+    @Environment(\.accessibilityReduceMotion) private var isStill
+
+    /// The old song leaves the way the new one is going.
+    private static func slide(from edge: Edge) -> AnyTransition {
+        let side: CGFloat = edge == .trailing ? 36 : -36
+        return .asymmetric(insertion: .offset(x: side).combined(with: .opacity), removal: .offset(x: -side).combined(with: .opacity))
+    }
 
     var body: some View {
         if let song = music.song {
@@ -15,14 +22,17 @@ struct PlayerView: View {
                     HStack(alignment: .top) {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(song.title).font(.system(size: 13, weight: .semibold)).lineLimit(1)
-                            Text(song.artist).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1)
+                            ArtistOrWords(song: song, lyrics: music.lyrics, tint: music.tint, isVisible: isVisible)
                         }
+                        .id(song.trackID)
+                        .transition(isStill ? .opacity : Self.slide(from: music.cameFrom))
                         Spacer(minLength: 0)
                         if let isFavorite = song.isFavorite {
                             toggle(isFavorite ? "star.fill" : "star", isFavorite ? "Remove from favorites" : "Add to favorites",
                                    isOn: isFavorite, action: music.toggleFavorite)
                         }
                     }
+                    .animation(.spring(response: 0.38, dampingFraction: 0.85), value: song.trackID)
                     ProgressBar(song: song, tint: music.tint, isVisible: isVisible) { music.seek(to: $0) }.id(song.trackID)
                     HStack(spacing: 8) {
                         controls(song)
@@ -91,6 +101,26 @@ struct PlayerView: View {
         .help(label)
         .accessibilityLabel(label)
         .accessibilityAddTraits(isOn ? .isSelected : [])
+    }
+}
+
+/// The artist, or the line being sung while there are words.
+private struct ArtistOrWords: View {
+    let song: NowPlaying
+    let lyrics: Lyrics?
+    let tint: Color
+    let isVisible: Bool
+
+    var body: some View {
+        if let lyrics, isVisible, song.isPlaying {
+            TimelineView(.periodic(from: .now, by: 0.4)) { timeline in
+                let line = lyrics.line(at: song.elapsed(at: timeline.date) + 0.2)
+                Text(line ?? song.artist).font(.system(size: 11, weight: line == nil ? .regular : .medium))
+                    .foregroundStyle(line == nil ? Color.secondary : tint).lineLimit(1).minimumScaleFactor(0.85)
+            }
+        } else {
+            Text(song.artist).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1)
+        }
     }
 }
 
@@ -194,6 +224,10 @@ private struct ProgressBar: View {
             }
             .font(.system(size: 9, weight: .medium).monospacedDigit())
             .foregroundStyle(.secondary)
+            .accessibilityElement()
+            .accessibilityLabel("Position in the song")
+            .accessibilityValue("\(NowPlaying.clock(elapsed)) of \(NowPlaying.clock(song.duration))")
+            .accessibilityAdjustableAction { seek(min(max(elapsed + ($0 == .increment ? 10 : -10), 0), max(song.duration - 1, 0))) }
         }
     }
 }
