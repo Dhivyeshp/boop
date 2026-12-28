@@ -2,12 +2,19 @@ import AppKit
 import BoopCore
 import UniformTypeIdentifiers
 
-/// Remembers what is copied while it is turned on. Nothing is written to disk.
+/// Remembers what is copied while it is turned on. It is written to disk only if that is asked for.
 @MainActor
 final class ClipboardMonitor: ObservableObject {
-    @Published private(set) var history = ClipHistory()
+    @Published private(set) var history = ClipHistory() { didSet { saveSoon() } }
     @Published private(set) var isOn = false
 
+    @Published var search = ""
+    /// Searching needs the keyboard, which other things on this page must not take.
+    @Published var isSearching = false { didSet { if !isSearching { search = "" } } }
+
+    var found: [Clip] { search.isEmpty ? history.clips : history.clips.filter { $0.matches(search) } }
+
+    private var saving: Task<Void, Never>?
     private let pasteboard = NSPasteboard.general
     private var seen = 0
     private var timer: Timer?
@@ -16,6 +23,7 @@ final class ClipboardMonitor: ObservableObject {
     func start() {
         guard timer == nil else { return }
         isOn = true
+        load()
         seen = pasteboard.changeCount // what was copied before turning this on stays out
         // macOS has no notification for this; comparing a counter costs next to nothing.
         schedule()
@@ -42,12 +50,15 @@ final class ClipboardMonitor: ObservableObject {
         timer?.invalidate()
         timer = nil
         isOn = false
-        history.clear()
+        history.forget()
+        save()
     }
 
     private func check() {
         guard timer != nil, pasteboard.changeCount != seen else { return }
         seen = pasteboard.changeCount
+        // Whatever is in front is almost always what was copied from.
+        if let app = NSWorkspace.shared.frontmostApplication?.bundleIdentifier, Settings.ignoredApps.contains(app) { return }
         guard !ClipHistory.isPrivate(types: (pasteboard.types ?? []).map(\.rawValue)),
               let content = read() else { return }
         history.add(content)
@@ -79,6 +90,39 @@ final class ClipboardMonitor: ObservableObject {
     /// Files dropped on the notch are kept even while copying isn't watched: dropping them is asking for it.
     func add(file: URL) { history.add(.files([file])) }
 
+    // MARK: Keeping them after quitting
+
+    private static var file: URL { NotesModel.folder.appendingPathComponent("clips.json") }
+
+    private func load() {
+        guard Settings.storesClips, history.clips.isEmpty, let data = try? Data(contentsOf: Self.file),
+              let old = try? ClipHistory(stored: data) else { return }
+        history = old
+    }
+
+    private func saveSoon() {
+        guard Settings.storesClips, isOn else { return }
+        saving?.cancel()
+        saving = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 1_000_000_000)
+            if !Task.isCancelled { self?.save() }
+        }
+    }
+
+    /// Writes the list, or removes the file when nothing should be kept.
+    func save() {
+        saving?.cancel()
+        guard Settings.storesClips, isOn, !history.clips.isEmpty, let data = try? history.stored() else {
+            try? FileManager.default.removeItem(at: Self.file)
+            return
+        }
+        try? FileManager.default.createDirectory(at: NotesModel.folder, withIntermediateDirectories: true)
+        try? data.write(to: Self.file, options: [.atomic, .completeFileProtection])
+        try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: Self.file.path)
+    }
+
+    func togglePin(_ clip: Clip) { history.togglePin(clip.id) }
+
     func remove(_ clip: Clip) { history.remove(clip.id) }
     func clear() { history.clear() }
 
@@ -97,8 +141,7 @@ final class ClipboardMonitor: ObservableObject {
 }
 
 extension Clip {
-    /// What is handed over when the tile is dragged out. A drag carries one item, so several
-    /// files travel by clicking (which copies them all) instead.
+    /// What is handed over when the tile is dragged out. Several files go through `FilesHandle`.
     var dragItem: NSItemProvider {
         switch content {
         case let .files(urls): return NSItemProvider(object: urls[0] as NSURL)
@@ -113,4 +156,10 @@ extension Clip {
             return provider
         }
     }
+}
+
+extension Settings {
+    @Stored("storesClips") static var storesClips = false
+    /// Apps to look away from, by bundle identifier.
+    @Stored("ignoredApps") static var ignoredApps: [String] = []
 }

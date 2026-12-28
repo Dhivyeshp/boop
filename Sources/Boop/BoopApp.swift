@@ -68,6 +68,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     func menuNeedsUpdate(_ menu: NSMenu) {
+        controller?.model.clipboard.save()
         awakeItem.state = controller?.model.keepAwake.isOn == true ? .on : .off
     }
 
