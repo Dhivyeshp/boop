@@ -20,7 +20,7 @@ struct SettingsView: View {
         }
         .padding(28)
         .padding(.top, 16)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .frame(width: GlassWindow.settingsSize.width, height: GlassWindow.settingsSize.height, alignment: .topLeading)
         .background {
             ZStack {
                 BehindWindowBlur()
