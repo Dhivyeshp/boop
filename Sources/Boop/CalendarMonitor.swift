@@ -35,11 +35,23 @@ final class CalendarMonitor {
 
     func refresh() {
         guard observer != nil else { return }
+        let store = store
+        // Reading can take a while with many calendars, and this runs just as the notch opens.
+        DispatchQueue.global(qos: .userInitiated).async {
+            let next = Self.next(in: store)
+            Task { @MainActor [weak self] in
+                guard let self, self.observer != nil else { return }
+                self.onChange?(next)
+            }
+        }
+    }
+
+    private nonisolated static func next(in store: EKEventStore) -> UpcomingEvent? {
         let now = Date()
         let range = store.predicateForEvents(withStart: now, end: now.addingTimeInterval(12 * 3600), calendars: nil)
         let events = store.events(matching: range).filter { $0.status != .canceled }.map {
             UpcomingEvent(title: $0.title ?? "Event", start: $0.startDate, end: $0.endDate, isAllDay: $0.isAllDay)
         }
-        onChange?(UpcomingEvent.next(in: events, now: now))
+        return UpcomingEvent.next(in: events, now: now)
     }
 }
