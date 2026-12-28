@@ -3,6 +3,8 @@ import Foundation
 /// What the closed notch shows beside the camera.
 public enum Activity: Equatable, Sendable {
     case none
+    /// Boop itself, when nothing else is going on.
+    case face
     case music
     case timer
     case timerDone
@@ -16,7 +18,7 @@ public enum Activity: Equatable, Sendable {
     public var wingWidth: CGFloat {
         switch self {
         case .none: return 0
-        case .music: return 38
+        case .music, .face: return 38
         case .charging, .lowBattery, .timer, .timerDone: return 58
         case .volume, .brightness: return 84
         case .headphones: return 110
@@ -36,6 +38,7 @@ public enum BatteryWarning {
 public struct ActivityArbiter: Sendable {
     public var isMusicPlaying = false
     public var hasTimer = false
+    public var hasFace = false
     private var transient: Activity?
     private var expires = Date.distantPast
 
@@ -49,6 +52,7 @@ public struct ActivityArbiter: Sendable {
     public func current(at now: Date) -> Activity {
         if let transient, now < expires { return transient }
         if hasTimer { return .timer }
-        return isMusicPlaying ? .music : .none
+        if isMusicPlaying { return .music }
+        return hasFace ? .face : .none
     }
 }

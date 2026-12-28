@@ -1,0 +1,72 @@
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
+import Foundation
+
+/// How Boop feels. The face and the words follow from this.
+public enum Mood: String, CaseIterable, Sendable {
+    case awake, happy, tired, asleep, grooving, proud, booped
+
+    public var line: String {
+        switch self {
+        case .awake: return "Hi, I'm Boop"
+        case .happy: return "Mmm, electricity"
+        case .tired: return "Could use a charger"
+        case .asleep: return "Zzz"
+        case .grooving: return "This one's good"
+        case .proud: return "Time's up, nice work"
+        case .booped: return "Boop!"
+        }
+    }
+}
+
+/// Everything that shapes the mood, strongest first in `mood(at:)`.
+public struct Feelings: Sendable {
+    public static let sleepsAfter: TimeInterval = 180
+
+    public var isMusicPlaying = false
+    public var isCharging = false
+    public var batteryPercent: Int?
+    private var lastStir: Date
+    private var boopedUntil = Date.distantPast
+    private var proudUntil = Date.distantPast
+
+    public init(now: Date) { lastStir = now }
+
+    /// The pointer moved or something happened, so Boop stays up or wakes up.
+    public mutating func stir(now: Date) { lastStir = now }
+
+    public mutating func boop(now: Date) {
+        lastStir = now
+        boopedUntil = now.addingTimeInterval(0.7)
+    }
+
+    public mutating func finishTimer(now: Date) {
+        lastStir = now
+        proudUntil = now.addingTimeInterval(6)
+    }
+
+    public func mood(at now: Date) -> Mood {
+        if now < boopedUntil { return .booped }
+        if now < proudUntil { return .proud }
+        if isMusicPlaying { return .grooving }
+        if now.timeIntervalSince(lastStir) >= Self.sleepsAfter { return .asleep }
+        if isCharging { return .happy }
+        if let batteryPercent, batteryPercent <= 20 { return .tired }
+        return .awake
+    }
+}
+
+public enum Gaze {
+    /// Where the eyes point, from -1 to 1 each way with y upward. Far away things are ignored.
+    /// The result moves in quarter steps, so tiny pointer movements don't redraw anything.
+    public static func toward(_ target: CGPoint, from eyes: CGPoint, reach: CGFloat = 700) -> CGPoint {
+        let dx = target.x - eyes.x, dy = target.y - eyes.y
+        let distance = (dx * dx + dy * dy).squareRoot()
+        guard distance <= reach else { return .zero }
+        // Eyes are turned all the way at 150 points.
+        let scale = 1 / max(distance, 150)
+        func step(_ value: CGFloat) -> CGFloat { (value * scale * 4).rounded() / 4 }
+        return CGPoint(x: step(dx), y: step(dy))
+    }
+}
