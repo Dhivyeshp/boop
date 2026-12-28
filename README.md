@@ -9,7 +9,7 @@ A macOS app that turns the MacBook notch into something useful. Hover over it an
 - **Volume and brightness in the notch** instead of the macOS pop-ups (turn on in the settings). Hold Option and Shift for smaller steps
 - **Swipe** sideways with two fingers, or turn the mouse wheel, to move between pages
 - **Timer** with a countdown beside the camera
-- **Ask Claude**: type a question in the notch and it opens in your browser, with your own Claude account. No API key
+- **Ask Claude**: type a question in the notch and it opens in the Claude app, or in your browser if you don't have the app. No API key
 - **Copied things**: the last 20 files, images, texts and links you copied. Click one to copy it again, or drag it out
   (turn on in the notch or the settings)
 - **Drop files** on the notch to keep them in the same place. Boop only remembers where they are; it never moves or copies them
@@ -38,7 +38,7 @@ without it you still see the song title, but not the artwork or controls.
 ## Privacy
 
 The only network request is for Spotify's cover image, from the address Spotify gives.
-A question for Claude is handed to your browser as a claude.ai link, so it shows up in your browser history too.
+A question for Claude is handed to the Claude app as a link. Without the app it goes to your browser, and shows up in its history too.
 Your calendar is only read on this Mac.
 Copied things stay in memory, are gone when Boop quits, and skip whatever a password manager marks as private.
 Only your settings and your notes are stored on disk. The notes are in `~/Library/Application Support/Boop/notes.json`, unencrypted.

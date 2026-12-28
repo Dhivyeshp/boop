@@ -16,6 +16,7 @@ Atoll is GPL-licensed, so none of its code or artwork may be copied here.
 - [x] Colors from the album art, and a glass look
 - [x] Swipe between pages
 - [x] Ask Claude, answered in the browser
+- [x] Ask in the Claude app when it is installed
 
 ## Boop itself
 
