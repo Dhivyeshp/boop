@@ -58,8 +58,10 @@ enum Snapshots {
             closed.face.setSample(mood)
             save(closed, as: "closed-boop-\(mood.rawValue)", in: folder)
         }
-        for (name, draft) in [("chat-empty", ""), ("chat", "How do I type an emoji?")] {
+        for (name, draft) in [("chat-empty", ""), ("chat", "How do I type an emoji?"), ("chat-app", "How do I type an emoji?")] {
             let model = NotchModel.sample()
+            model.chat.findApp = { name == "chat-app" }
+            model.chat.lookForApp()
             model.chat.draft = draft
             model.page = .chat
             model.isExpanded = true
@@ -136,10 +138,13 @@ enum Snapshots {
 
     /// Types and pastes a question the way a person would, and prints the link instead of opening it.
     private static func tryChat(_ model: NotchModel, in panel: NotchPanel) {
+        // Pretends the Claude app is there but won't open, so both links are seen.
+        model.chat.findApp = { true }
+        model.chat.lookForApp()
         model.chat.open = { url in
             print("Chat test: \(url)")
             fflush(stdout)
-            return true
+            return url.scheme == "https"
         }
         Task {
             func pause(_ seconds: Double) async { try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000)) }

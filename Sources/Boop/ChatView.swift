@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Type a question here, read the answer in the browser.
+/// Type a question here, read the answer in the Claude app or the browser.
 struct ChatView: View {
     @ObservedObject var chat: ChatModel
     @FocusState private var isFocused: Bool
@@ -24,7 +24,7 @@ struct ChatView: View {
             .padding(.trailing, 5)
             .frame(height: 40)
             .background(GlassPane(shape: Capsule(), strength: isFocused ? 1.2 : 0.7))
-            Label("Opens in your browser, with your own Claude account", systemImage: "arrow.up.forward")
+            Label(chat.hasApp ? "Opens in the Claude app" : "Opens in your browser, with your own Claude account", systemImage: "arrow.up.forward")
                 .font(.system(size: 11, weight: .medium))
                 .foregroundStyle(.secondary)
         }

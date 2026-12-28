@@ -240,6 +240,7 @@ final class NotchController {
 
     private func open() {
         if isDraggingFiles { model.page = .clips }
+        model.chat.lookForApp()
         model.isExpanded = true
         panel.ignoresMouseEvents = false
         panel.takesKeyboard = model.page.takesKeyboard

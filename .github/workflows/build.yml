@@ -46,10 +46,11 @@ jobs:
       - name: Typing and pasting in the notch works
         run: |
           BOOP_SEND=1 .build/debug/Boop --demo chat > chat.log & demo=$!
-          for _ in $(seq 20); do grep -q "Chat test" chat.log && break; sleep 0.5; done
+          for _ in $(seq 20); do grep -q "Chat test: https" chat.log && break; sleep 0.5; done
           kill $demo
           cat chat.log
-          grep -qF "claude.ai/new?q=Hello%20from%20the%20notch" chat.log
+          grep -qxF "Chat test: claude://claude.ai/new?q=Hello%20from%20the%20notch" chat.log # the app first
+          grep -qxF "Chat test: https://claude.ai/new?q=Hello%20from%20the%20notch" chat.log # then the browser
       - uses: actions/upload-artifact@v4
         if: always()
         with:
