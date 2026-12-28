@@ -9,7 +9,8 @@ if [ -n "${UNIVERSAL:-}" ]; then options+=(--arch arm64 --arch x86_64); fi
 swift build "${options[@]}" --product Boop
 app="build/Boop.app"
 rm -rf "$app"
-mkdir -p "$app/Contents/MacOS"
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+cp Resources/Boop.icns "$app/Contents/Resources/"
 cp "$(swift build "${options[@]}" --show-bin-path)/Boop" "$app/Contents/MacOS/Boop"
 cat > "$app/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
@@ -17,6 +18,7 @@ cat > "$app/Contents/Info.plist" <<'PLIST'
 <plist version="1.0">
 <dict>
     <key>CFBundleExecutable</key><string>Boop</string>
+    <key>CFBundleIconFile</key><string>Boop</string>
     <key>CFBundleIdentifier</key><string>app.boop.Boop</string>
     <key>CFBundleName</key><string>Boop</string>
     <key>CFBundlePackageType</key><string>APPL</string>
