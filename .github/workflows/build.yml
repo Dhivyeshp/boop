@@ -16,12 +16,15 @@ jobs:
           sudo defaults write com.apple.universalaccess reduceTransparency -bool false || true
           defaults write com.apple.universalaccess reduceTransparency -bool false || true
           defaults read com.apple.universalaccess reduceTransparency || true
-          for page in music timer clips boop; do
+          python3 scripts/fake-claude.py & fake=$!
+          export BOOP_TEST_API=http://127.0.0.1:8787/v1/messages
+          for page in music timer clips chat boop; do
             .build/debug/Boop --demo $page & demo=$!
-            sleep 3
+            sleep 4
             screencapture -x build/snapshots/screen-$page.png || echo "No screen to capture"
             kill $demo
           done
+          kill $fake
       - run: ./scripts/build-app.sh
       - name: The app starts and stays up
         run: open build/Boop.app && sleep 5 && pgrep -x Boop

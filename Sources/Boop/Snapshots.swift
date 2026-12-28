@@ -56,12 +56,65 @@ enum Snapshots {
             closed.face.setSample(mood)
             save(closed, as: "closed-boop-\(mood.rawValue)", in: folder)
         }
+        for (name, model) in chats() { save(model, as: name, in: folder) }
         let dropping = NotchModel.sample(song: song, artwork: cover)
         dropping.page = .clips
         dropping.isExpanded = true
         dropping.isDropTarget = true
         save(dropping, as: "clips-drop", in: folder)
         saveMotion(.sample(activity: .music, song: song, artwork: cover), in: folder)
+    }
+
+    private static func chats() -> [(String, NotchModel)] {
+        let answer = "Use **Control–Command–Space**. It opens the *Character Viewer*, where you can search by name. In code, "
+            + "`\\u{1F600}` works too, and [Unicode](https://unicode.org) lists them all."
+        let states: [(String, Bool, [(String, [ClaudeStream.Event])])] = [
+            ("chat-key", false, []), ("chat-empty", true, []), ("chat-thinking", true, [("How do I type an emoji?", [])]),
+            ("chat", true, [("How do I type an emoji?", [.text(answer), .finished]), ("And an accent, like é?", [.text("Hold down"), .text(" the **e** key and pick one"),])]),
+            ("chat-problem", true, [("How do I type an emoji?", [.failed(.busy)])]),
+            ("chat-refused", true, [("Something it won't answer", [.refused])]),
+        ]
+        return states.map { name, hasKey, exchanges in
+            let model = NotchModel.sample()
+            model.chat.setSample(hasKey: hasKey, exchanges)
+            model.page = .chat
+            model.isExpanded = true
+            return (name, model)
+        }
+    }
+
+    /// Types a question the way a person would and sends it to a stand-in for the API, given by BOOP_TEST_API.
+    private static func tryChat(_ model: NotchModel, in panel: NotchPanel) {
+        guard let url = ProcessInfo.processInfo.environment["BOOP_TEST_API"].flatMap(URL.init(string:)) else { return }
+        model.chat.client.url = url
+        model.chat.readKey = { "sk-ant-test" }
+        func press(_ text: String, code: UInt16 = 0, _ flags: NSEvent.ModifierFlags = []) {
+            for type in [NSEvent.EventType.keyDown, .keyUp] {
+                guard let event = NSEvent.keyEvent(with: type, location: .zero, modifierFlags: flags, timestamp: ProcessInfo.processInfo.systemUptime,
+                                                   windowNumber: panel.windowNumber, context: nil, characters: text,
+                                                   charactersIgnoringModifiers: text, isARepeat: false, keyCode: code) else { continue }
+                NSApp.postEvent(event, atStart: false)
+            }
+        }
+        Task {
+            func pause(_ seconds: Double) async { try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000)) }
+            await pause(0.5)
+            panel.takesKeyboard = true
+            panel.makeKey()
+            model.chat.focus()
+            await pause(0.3)
+            for letter in "Hello " { press(String(letter)) }
+            await pause(0.3)
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString("from the notch", forType: .string)
+            press("v", code: 9, .command)
+            await pause(0.3)
+            print("Chat test: key window \(panel.isKeyWindow), draft \"\(model.chat.draft)\"")
+            press("\r", code: 36)
+            await pause(1.5)
+            print("Chat test: \(model.chat.conversation.turns.map { "\($0.question) -> \($0.answer) (\($0.state))" })")
+            fflush(stdout)
+        }
     }
 
     /// Shows the open notch on screen over a busy background until the process is stopped. Glass needs the
@@ -72,6 +125,7 @@ enum Snapshots {
         let model = NotchModel.sample(song: song, artwork: NSImage(data: samplePicture()))
         model.face.setSample(.awake)
         model.clipboard.setSample([.text("Remember to bring the charger on Friday"), .text("https://example.com/page"), .image(samplePicture())])
+        if page == .chat { model.chat.setSample(hasKey: true) }
         model.page = page
         model.isExpanded = true
         let screen = NSScreen.screens[0].frame
@@ -90,6 +144,7 @@ enum Snapshots {
         panel.orderFrontRegardless()
         print("Reduce Transparency: \(NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency)")
         fflush(stdout)
+        if page == .chat { tryChat(model, in: panel) }
         NSApplication.shared.run()
     }
 
