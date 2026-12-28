@@ -6,8 +6,8 @@ import Foundation
 /// Where the notch is and how big the black shape should be.
 /// Coordinates are AppKit's: the origin is at the bottom left.
 public struct NotchGeometry: Equatable, Sendable {
-    /// The window is always this big: the open notch, with room for the flares and the bounce.
-    public static let windowSize = CGSize(width: 660, height: 236)
+    /// The window is always this big: the notch at its largest, with room for the flares and the bounce.
+    public static let windowSize = CGSize(width: 660, height: 410)
 
     public enum Size: String, CaseIterable, Sendable {
         case compact, regular, large
@@ -19,6 +19,12 @@ public struct NotchGeometry: Equatable, Sendable {
     /// - Parameter hasEvent: whether there is a line for the next event at the bottom
     public static func openSize(_ size: Size = .regular, hasEvent: Bool = false) -> CGSize {
         CGSize(width: size.width, height: size.height + (hasEvent ? 30 : 0))
+    }
+
+    /// The open notch with the mirror on, tall enough for the camera's whole picture.
+    /// - Parameter margin: what is left free at either side
+    public static func mirrorSize(_ size: Size = .regular, top: CGFloat, margin: CGFloat) -> CGSize {
+        CGSize(width: size.width, height: ((size.width - margin * 2) * 9 / 16).rounded() + top + 8 + 16)
     }
 
     public let screen: CGRect

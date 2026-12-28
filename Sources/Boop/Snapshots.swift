@@ -135,6 +135,15 @@ enum Snapshots {
         singing.music.setSample(song, artwork: cover, lyrics: Lyrics("[00:10.00] Words that are being sung right now"))
         singing.isExpanded = true
         save(singing, as: "lyrics", in: folder)
+        for (name, size) in [("mirror", NotchGeometry.Size.regular), ("mirror-large", .large)] {
+            Settings.size = size
+            let model = NotchModel.sample(event: event)
+            model.page = .tools
+            model.isExpanded = true
+            model.tools.mirror.setSample()
+            save(model, as: name, in: folder)
+        }
+        Settings.size = .regular
         let asking = NotchModel.sample()
         asking.page = .chat
         asking.chat.topic = "Error: the file couldn't be opened\nbecause it doesn't exist"
@@ -314,6 +323,49 @@ enum Snapshots {
         }
     }
 
+    /// Leaving a page to type on gives the keyboard back to the app in use, without the notch leaving the screen.
+    private static func tryKeyboard(_ panel: NotchPanel) {
+        Task { @MainActor in
+            func pause(_ seconds: Double) async { try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000)) }
+            var heard = 0
+            let monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+                heard += 1
+                return nil
+            }
+            @MainActor func type() async -> Int {
+                heard = 0
+                for isDown in [true, false] { CGEvent(keyboardEventSource: nil, virtualKey: 7, keyDown: isDown)?.post(tap: .cghidEventTap) }
+                await pause(0.6)
+                return heard
+            }
+            /// How often the notch leaves the screen in the second after something is done.
+            @MainActor func blinks(_ change: @MainActor () -> Void) async -> Int {
+                var missing = 0
+                let watch = panel.observe(\.isVisible) { panel, _ in if !panel.isVisible { missing += 1 } }
+                change()
+                await pause(1)
+                watch.invalidate()
+                return missing
+            }
+            await pause(2)
+            panel.takesKeyboard = true
+            panel.makeKey()
+            await pause(0.5)
+            print("Keyboard test: on a page to type on, Boop hears \(await type())")
+            let missing = await blinks { panel.takesKeyboard = false }
+            print("Keyboard test: after leaving it, Boop hears \(await type()), is key: \(panel.isKeyWindow), blinks: \(missing)")
+            // The way it used to be done, to know that a blink would be seen.
+            let old = await blinks {
+                panel.orderOut(nil)
+                panel.orderFrontRegardless()
+            }
+            print("Keyboard test: hiding it on purpose, blinks: \(old)")
+            print("Keyboard test: done")
+            fflush(stdout)
+            if let monitor { NSEvent.removeMonitor(monitor) }
+        }
+    }
+
     /// Prints how much each picture differs from an earlier one of the same name.
     static func compare(_ old: URL, with new: URL) {
         func pixels(_ url: URL) -> (CGSize, [UInt8])? {
@@ -381,6 +433,29 @@ enum Snapshots {
 
     /// Shows the open notch on screen over a busy background until the process is stopped. Glass needs the
     /// real screen to be judged, because the blur is made by the window server.
+    /// The mirror stays on once it is, and goes off with the page or the notch.
+    private static func tryMirror(_ model: NotchModel) {
+        Task { @MainActor in
+            func pause(_ seconds: Double) async { try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000)) }
+            let mirror = model.tools.mirror
+            await pause(1)
+            mirror.setSample()
+            await pause(2)
+            print("Mirror test: on after 2 s: \(mirror.isOn), height \(Int(model.openSize.height)), stays open: \(model.staysOpen)")
+            model.page = .music
+            await pause(1)
+            print("Mirror test: on after turning the page: \(mirror.isOn), height \(Int(model.openSize.height))")
+            model.page = .tools
+            await pause(1)
+            mirror.setSample()
+            await pause(1)
+            model.isExpanded = false
+            await pause(1)
+            print("Mirror test: on after closing: \(mirror.isOn)")
+            fflush(stdout)
+        }
+    }
+
     static func demo(page: Page) {
         let now = Date()
         let song = NowPlaying(player: .music, scriptOutput: "playing\nSong Title\nSome Artist\nAlbum\n214\n83\ntrue\noff\ntrue", now: now)
@@ -410,7 +485,9 @@ enum Snapshots {
         fflush(stdout)
         if page == .music, !isClosed { tryMusic() }
         if ProcessInfo.processInfo.environment["BOOP_STALLS"] != nil { measureStalls(model) }
-        if page == .chat { tryChat(model, in: panel) }
+        if ProcessInfo.processInfo.environment["BOOP_MIRROR"] != nil { tryMirror(model) }
+        if ProcessInfo.processInfo.environment["BOOP_KEYS"] != nil { tryKeyboard(panel) }
+        else if page == .chat { tryChat(model, in: panel) }
         if page == .notes { tryNotes(model, in: panel) }
         NSApplication.shared.run()
     }

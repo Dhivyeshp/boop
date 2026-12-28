@@ -86,6 +86,7 @@ struct NotchView: View {
         .animation(isStill ? Motion.still : model.isExpanded ? Motion.open(bounce: Settings.bounce) : Motion.close, value: model.isExpanded)
         .animation(isStill ? Motion.still : Motion.activity, value: model.activity)
         .animation(isStill ? Motion.still : Motion.activity, value: model.event == nil)
+        .animation(isStill ? Motion.still : Motion.activity, value: model.isMirrorOn)
         .animation(isStill ? nil : .spring(response: 0.36, dampingFraction: 0.86), value: model.page)
     }
 }
@@ -383,7 +384,7 @@ private struct ExpandedView: View {
                 }
                 .offset(x: -step * CGFloat(model.pages.visible.firstIndex(of: model.page.rawValue) ?? 0))
             }
-            if let event = model.event { EventRow(event: event) }
+            if let event = model.event, !model.isMirrorOn { EventRow(event: event) }
         }
         .padding(.horizontal, Self.margin)
         .padding(.bottom, 16)

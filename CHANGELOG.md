@@ -1,5 +1,10 @@
 # What's new
 
+## 0.4.2
+
+- The mirror works again, is almost three times as big, and stays open until you close it or click in another app
+- The notch no longer closes and opens again when you leave the Claude page or your notes
+
 ## 0.4.1
 
 - Opening Boop while it is already running shows the settings

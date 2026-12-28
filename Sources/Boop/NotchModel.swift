@@ -102,7 +102,17 @@ final class NotchModel: ObservableObject {
 
     init(geometry: NotchGeometry) {
         self.geometry = geometry
+        tools.mirror.onChange = { [weak self] isOn, needsNotch in
+            guard let self else { return }
+            if self.isMirrorOn != isOn { self.isMirrorOn = isOn }
+            self.staysOpen = needsNotch
+        }
     }
+
+    /// The notch grows while the mirror is on.
+    @Published private(set) var isMirrorOn = false
+    /// The pointer leaving doesn't close the notch, so there is time to look in the mirror or to allow the camera.
+    private(set) var staysOpen = false
 
     func start() {
         music.onChange = { [weak self] song in
@@ -192,7 +202,10 @@ final class NotchModel: ObservableObject {
         }
     }
 
-    var openSize: CGSize { NotchGeometry.openSize(Settings.size, hasEvent: event != nil) }
+    var openSize: CGSize {
+        isMirrorOn ? NotchGeometry.mirrorSize(Settings.size, top: geometry.notch.height, margin: 20)
+            : NotchGeometry.openSize(Settings.size, hasEvent: event != nil)
+    }
 
     /// Changes the order of the pages, or which of them there are.
     func arrangePages(_ change: (inout PageOrder) -> Void) {

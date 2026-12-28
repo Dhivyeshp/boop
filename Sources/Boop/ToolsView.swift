@@ -8,11 +8,15 @@ struct ToolsView: View {
     let isVisible: Bool
 
     var body: some View {
-        MirrorSwitch(mirror: tools.mirror) {
-            HStack(spacing: 8) {
-                tile { WeatherTile(tools: tools) }
-                tile { UsageTile(usage: tools.usage, tools: tools) }
-                ButtonGrid(tools: tools, awake: model.keepAwake).frame(width: 164)
+        // Something that stays: when the mirror takes the place of the tools, the page hasn't left the screen.
+        ZStack {
+            Color.clear
+            MirrorSwitch(mirror: tools.mirror) {
+                HStack(spacing: 8) {
+                    tile { WeatherTile(tools: tools) }
+                    tile { UsageTile(usage: tools.usage, tools: tools) }
+                    ButtonGrid(tools: tools, awake: model.keepAwake).frame(width: 164)
+                }
             }
         }
         .onChange(of: isVisible) { tools.setVisible($0) }
@@ -36,10 +40,11 @@ private struct MirrorSwitch<Content: View>: View {
     var body: some View {
         if mirror.isOn {
             MirrorView(session: mirror.session)
+                .background { ZStack { Color.white.opacity(0.08); ProgressView().controlSize(.small) } } // until the camera has woken up
                 .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                 .overlay(alignment: .topTrailing) {
                     Button(action: mirror.turnOff) { Image(systemName: "xmark").font(.system(size: 11, weight: .bold)) }
-                        .buttonStyle(RoundButtonStyle(size: 24)).padding(6).help("Close the mirror").accessibilityLabel("Close the mirror")
+                        .buttonStyle(RoundButtonStyle(size: 28)).padding(10).help("Close the mirror").accessibilityLabel("Close the mirror")
                 }
                 .accessibilityLabel("Mirror")
         } else {

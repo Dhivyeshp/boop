@@ -90,6 +90,11 @@ final class NotchTests: XCTestCase {
         let largest = NotchGeometry.openSize(.large, hasEvent: true)
         XCTAssertLessThan(largest.width, NotchGeometry.windowSize.width)
         XCTAssertLessThan(largest.height, NotchGeometry.windowSize.height)
+        for size in NotchGeometry.Size.allCases {
+            let mirror = NotchGeometry.mirrorSize(size, top: 38, margin: 20)
+            XCTAssertGreaterThan(mirror.height, NotchGeometry.openSize(size, hasEvent: true).height + 90)
+            XCTAssertLessThan(mirror.height, NotchGeometry.windowSize.height - 10)
+        }
     }
 
     func testOpenNotchForgivesASmallSlip() {

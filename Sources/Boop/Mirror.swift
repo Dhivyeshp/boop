@@ -4,15 +4,25 @@ import SwiftUI
 /// The camera's picture, the way a mirror shows it. Nothing is recorded, and the camera is off as soon as it is out of sight.
 @MainActor
 final class MirrorModel: ObservableObject {
-    @Published private(set) var isOn = false
+    @Published private(set) var isOn = false { didSet { changed() } }
+    /// Waiting for an answer about the camera, which macOS asks for in a window of its own.
+    private var isAsking = false { didSet { changed() } }
+    /// Told whether the mirror is on, and whether the notch should stay open for it.
+    var onChange: ((_ isOn: Bool, _ needsNotch: Bool) -> Void)?
     @Published private(set) var problem: String?
     let session = AVCaptureSession()
     private let queue = DispatchQueue(label: "mirror")
 
     func turnOn() {
+        guard !isOn, !isAsking else { return }
         problem = nil
+        isAsking = true
         Task {
-            guard await AVCaptureDevice.requestAccess(for: .video) else {
+            let isAllowed = await AVCaptureDevice.requestAccess(for: .video)
+            // Turned off while macOS was asking: the camera must not come on with nothing to see it by.
+            guard isAsking else { return }
+            defer { isAsking = false }
+            guard isAllowed else {
                 problem = "Allow the camera in Privacy & Security"
                 return SystemPane.camera.open()
             }
@@ -29,7 +39,15 @@ final class MirrorModel: ObservableObject {
         }
     }
 
+    private func changed() { onChange?(isOn, isOn || isAsking) }
+
+    #if DEBUG
+    /// On, but without a camera.
+    func setSample() { isOn = true }
+    #endif
+
     func turnOff() {
+        if isAsking { isAsking = false }
         guard isOn else { return }
         isOn = false
         let session = session

@@ -22,10 +22,32 @@ final class NotchPanel: NSPanel {
     var takesKeyboard = false {
         didSet {
             guard oldValue, !takesKeyboard, isKeyWindow else { return }
-            // There is no way to hand the keyboard back except to leave the screen for a moment.
-            orderOut(nil)
-            orderFrontRegardless()
+            // The keyboard only goes back to the app in use when the window that has it leaves the screen.
+            // An invisible one takes it and leaves, so that the notch itself never blinks.
+            handBack.setFrameOrigin(frame.origin)
+            handBack.makeKeyAndOrderFront(nil)
+            handBack.orderOut(nil)
         }
+    }
+
+    private lazy var handBack = HandBackPanel()
+
+    private final class HandBackPanel: NSPanel {
+        init() {
+            super.init(contentRect: CGRect(x: 0, y: 0, width: 1, height: 1), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+            isOpaque = false
+            backgroundColor = .clear
+            alphaValue = 0
+            hasShadow = false
+            hidesOnDeactivate = false
+            isReleasedWhenClosed = false
+            ignoresMouseEvents = true
+            animationBehavior = .none
+            level = NSWindow.Level(rawValue: NSWindow.Level.mainMenu.rawValue + 3)
+            collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary, .ignoresCycle]
+        }
+
+        override var canBecomeKey: Bool { true }
     }
 
     override var canBecomeKey: Bool { takesKeyboard }
@@ -160,6 +182,8 @@ final class NotchController {
         case .leftMouseDown:
             dragCountAtPress = dragBoard.changeCount
             isDraggingFiles = false
+            // The mirror stays until its cross or a click in another app. The question about the camera is no such click.
+            if model.isMirrorOn { close() }
         case .leftMouseDragged:
             // The drag pasteboard changes only when something is picked up, so moving
             // a window or selecting text past the notch doesn't open it.
@@ -293,7 +317,7 @@ final class NotchController {
         lookAtPointer()
         // Stay open while a button is held: the progress bar may be mid-drag.
         // While typing, only Escape or a click elsewhere closes it.
-        guard model.isExpanded, !panel.isKeyWindow, NSEvent.pressedMouseButtons == 0,
+        guard model.isExpanded, !model.staysOpen, !panel.isKeyWindow, NSEvent.pressedMouseButtons == 0,
               !model.geometry.isOverOpen(NSEvent.mouseLocation, size: model.openSize) else { return }
         close()
     }

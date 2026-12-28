@@ -86,6 +86,25 @@ jobs:
           grep -qxF 'Notes after deleting: ["Milk\nEggs"]' notes.log
           grep -qxF 'Notes after undoing: ["Second", "Milk\nEggs"]' notes.log
           grep -qxF 'Damaged notes kept: true, said so: true' notes.log
+      - name: The mirror stays on, and goes off when out of sight
+        run: |
+          BOOP_MIRROR=1 .build/debug/Boop --demo tools > mirror.log & demo=$!
+          for _ in $(seq 40); do grep -q "after closing" mirror.log && break; sleep 0.5; done
+          kill $demo
+          cat mirror.log
+          grep -q "on after 2 s: true, height 3" mirror.log
+          grep -q "after turning the page: false, height 1" mirror.log
+          grep -q "after closing: false" mirror.log
+      - name: The keyboard goes back without the notch blinking
+        run: |
+          open -a TextEdit README.md; sleep 3
+          BOOP_KEYS=1 .build/debug/Boop --demo chat > keys.log & demo=$!
+          for _ in $(seq 40); do grep -q "Keyboard test: done" keys.log && break; sleep 0.5; done
+          kill $demo; pkill -x TextEdit || true
+          cat keys.log
+          grep -qxF "Keyboard test: on a page to type on, Boop hears 1" keys.log
+          grep -qxF "Keyboard test: after leaving it, Boop hears 0, is key: false, blinks: 0" keys.log
+          grep -qxF "Keyboard test: hiding it on purpose, blinks: 1" keys.log # so the test would see one
       - name: Typing and pasting in the notch works
         run: |
           BOOP_SEND=1 .build/debug/Boop --demo chat > chat.log & demo=$!
