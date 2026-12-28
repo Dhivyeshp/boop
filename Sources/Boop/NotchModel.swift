@@ -1,5 +1,6 @@
 import AppKit
 import BoopCore
+import Combine
 
 /// The sections of the open notch.
 enum Page: Int, CaseIterable {
@@ -46,6 +47,7 @@ final class NotchModel: ObservableObject {
     private var arbiter = ActivityArbiter()
     private var timerTask: Task<Void, Never>?
     private var eventTask: Task<Void, Never>?
+    private var powerWatch: AnyCancellable?
 
     init(geometry: NotchGeometry) {
         self.geometry = geometry
@@ -79,6 +81,7 @@ final class NotchModel: ObservableObject {
         }
         levelKeys.onKey = { [weak self] key, fine in self?.pressed(key, fine: fine) ?? false }
 
+        powerWatch = face.$power.sink { [weak self] in self?.clipboard.setInterval($0.clipboardInterval) }
         face.start()
         updateFace()
         if Settings.hasSeenWelcome { music.start() }

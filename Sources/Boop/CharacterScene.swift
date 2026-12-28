@@ -246,6 +246,9 @@ final class CharacterScene {
         private var motion = CharacterMotion()
         private var last: TimeInterval?
         private let lock = NSLock()
+        private var wasResting = true
+        /// Called on the main thread when Boop starts or stops needing a fast screen.
+        var onRest: ((Bool) -> Void)?
         private let draw: (CharacterMotion) -> Void
 
         init(draw: @escaping (CharacterMotion) -> Void) { self.draw = draw }
@@ -254,6 +257,7 @@ final class CharacterScene {
             lock.lock()
             defer { lock.unlock() }
             motion.take(pose)
+            wasResting = false
         }
 
         func settle() { change { $0.settle() } }
@@ -263,6 +267,11 @@ final class CharacterScene {
             let passed = time - (last ?? time)
             last = time
             advance(by: passed)
+            lock.lock()
+            let isResting = motion.isResting, changed = isResting != wasResting
+            wasResting = isResting
+            lock.unlock()
+            if changed { DispatchQueue.main.async { [weak self] in self?.onRest?(isResting) } }
         }
 
         private func change(_ body: (inout CharacterMotion) -> Void) {

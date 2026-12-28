@@ -1,3 +1,6 @@
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
 import Foundation
 
 /// What the 3D Boop is up to.
@@ -57,6 +60,12 @@ public struct CharacterMotion: Sendable {
         let time = typing - Double(paw) * 0.09
         guard time > 0, time < 1.26 else { return 0 }
         return typingAmount * 0.07 * pow(sin(time / 0.18 * .pi), 2)
+    }
+
+    /// Only breathing, typing or dancing is left, which needs fewer frames.
+    public var isResting: Bool {
+        eyes == wantedEyes && abs(openness - wantedOpenness) < 0.01 && isMouthOpen == wantsMouthOpen && mouthSize > 0.99
+            && Self.springs.allSatisfy { abs(self[keyPath: $0].velocity) < 0.03 && abs(self[keyPath: $0].target - self[keyPath: $0].value) < 0.004 }
     }
 
     // MARK: Moving

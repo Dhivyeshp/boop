@@ -9,7 +9,7 @@ struct CharacterView: View {
     @Environment(\.accessibilityReduceMotion) private var isStill
 
     var body: some View {
-        Stage(isVisible: isVisible, isStill: isStill,
+        Stage(isVisible: isVisible, power: face.power, isStill: isStill,
               pose: .init(mood: face.mood, gaze: isStill ? .zero : face.gaze, isBlinking: face.isBlinking,
                           isHopping: face.isHopping && !isStill, isTilted: face.isTilted && !isStill,
                           isPressed: face.isPressed && !isStill, boops: face.boops))
@@ -19,6 +19,7 @@ struct CharacterView: View {
 
     private struct Stage: NSViewRepresentable {
         let isVisible: Bool
+        let power: PowerBudget
         let isStill: Bool
         let pose: CharacterPose
 
@@ -26,11 +27,39 @@ struct CharacterView: View {
             var character: CharacterScene?
             var pose: CharacterPose?
             var warmUp: Task<Void, Never>?
+            var isResting = false
+            var isWanted = false
+            var power = PowerBudget.pluggedIn
+
+            /// Only as many frames as there is something to see, and none at all when there isn't.
+            func pace(_ view: SCNView) {
+                let isInSight = view.window?.occlusionState.contains(.visible) ?? false
+                let rate = isWanted && isInSight ? (isResting ? power.idle : power.lively) : 0
+                if rate > 0, view.preferredFramesPerSecond != rate { view.preferredFramesPerSecond = rate }
+                view.isPlaying = rate > 0
+                view.rendersContinuously = rate > 0
+            }
         }
 
         /// Clicks go through to the button around it.
         final class PassiveView: SCNView {
             override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+            var onSight: (() -> Void)?
+            private var observer: NSObjectProtocol?
+
+            override func viewDidMoveToWindow() {
+                super.viewDidMoveToWindow()
+                if let observer { NotificationCenter.default.removeObserver(observer) }
+                observer = window.map {
+                    NotificationCenter.default.addObserver(forName: NSWindow.didChangeOcclusionStateNotification, object: $0, queue: .main) { [weak self] _ in
+                        self?.onSight?()
+                    }
+                }
+                onSight?()
+            }
+
+            deinit { if let observer { NotificationCenter.default.removeObserver(observer) } }
         }
 
         func makeCoordinator() -> Coordinator { Coordinator() }
@@ -39,7 +68,10 @@ struct CharacterView: View {
             let view = PassiveView()
             view.backgroundColor = .clear
             view.antialiasingMode = .multisampling4X
-            view.preferredFramesPerSecond = 120 // or whatever the screen can do
+            let state = context.coordinator
+            view.onSight = { [weak view, weak state] in
+                MainActor.assumeIsolated { if let view { state?.pace(view) } }
+            }
             return view
         }
 
@@ -59,9 +91,11 @@ struct CharacterView: View {
             if state.pose != pose {
                 if isStill || !isVisible { character.show(pose) } else { character.take(pose) }
                 state.pose = pose
+                state.isResting = false
             }
-            view.isPlaying = isVisible && !isStill
-            view.rendersContinuously = isVisible && !isStill
+            state.isWanted = isVisible && !isStill
+            state.power = power
+            state.pace(view)
         }
 
         @MainActor private func build(in view: PassiveView, _ state: Coordinator) {
@@ -73,6 +107,13 @@ struct CharacterView: View {
             view.scene = character.scene
             view.pointOfView = character.camera
             view.delegate = character.puppet
+            character.puppet.onRest = { [weak view, weak state] isResting in
+                MainActor.assumeIsolated {
+                    guard let view, let state else { return }
+                    state.isResting = isResting
+                    state.pace(view)
+                }
+            }
             view.prepare([character.scene], completionHandler: nil)
         }
 

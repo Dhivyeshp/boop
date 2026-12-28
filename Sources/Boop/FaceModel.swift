@@ -10,14 +10,28 @@ final class FaceModel: ObservableObject {
     @Published private(set) var isHopping = false
     @Published private(set) var isTilted = false
     @Published var isPressed = false
+    @Published private(set) var power = PowerBudget.pluggedIn
     @Published private(set) var boops = Settings.boops
 
     private var feelings = Feelings(now: Date())
     private var bedtime: Timer?
+    private var isScreenOn = true
+    private var isPluggedIn = true // Macs without a battery always are
     private let pop = NSSound(named: "Pop") // kept, so a boop doesn't wait for the disk
     private var blinking: Task<Void, Never>?
 
     func start() {
+        let workspace = NSWorkspace.shared.notificationCenter
+        workspace.addObserver(forName: NSWorkspace.screensDidSleepNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.updatePower(isScreenOn: false) }
+        }
+        workspace.addObserver(forName: NSWorkspace.screensDidWakeNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.updatePower(isScreenOn: true) }
+        }
+        NotificationCenter.default.addObserver(forName: .NSProcessInfoPowerStateDidChange, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.updatePower() }
+        }
+        updatePower()
         let timer = Timer(timeInterval: 20, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.refresh() }
         }
@@ -28,7 +42,7 @@ final class FaceModel: ObservableObject {
             while !Task.isCancelled {
                 try? await Task.sleep(nanoseconds: .random(in: 2_500_000_000...6_500_000_000))
                 guard let self, !Task.isCancelled else { return }
-                guard self.mood == .awake || self.mood == .tired else { continue }
+                guard self.mood == .awake || self.mood == .tired, self.power.idle > 0 else { continue }
                 await self.act(out: self.mood == .tired ? .blink : .pick(.random(in: 0..<1)))
             }
         }
@@ -61,6 +75,12 @@ final class FaceModel: ObservableObject {
         }
     }
 
+    private func updatePower(isScreenOn: Bool? = nil) {
+        self.isScreenOn = isScreenOn ?? self.isScreenOn
+        let next = PowerBudget(isPluggedIn: isPluggedIn, isLowPower: ProcessInfo.processInfo.isLowPowerModeEnabled, isScreenOn: self.isScreenOn)
+        if next != power { power = next }
+    }
+
     // MARK: What happens to Boop
 
     func setMusic(playing: Bool) {
@@ -72,6 +92,8 @@ final class FaceModel: ObservableObject {
     func setBattery(_ state: BatteryState) {
         feelings.batteryPercent = state.percent
         feelings.isCharging = state.isPluggedIn
+        isPluggedIn = state.isPluggedIn
+        updatePower()
         refresh()
     }
 

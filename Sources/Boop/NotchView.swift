@@ -196,10 +196,10 @@ private struct ClosedView: View {
     @ViewBuilder private var trailing: some View {
         switch activity {
         case .none: EmptyView()
-        case .face: if face.mood == .asleep { SnoreView() }
+        case .face: if face.mood == .asleep { SnoreView(power: face.power) }
         case .music:
             // Boop dances in place of the bars.
-            if showsFace { FaceView(face: face, size: 18, color: music.tint) } else { EqualizerView(tint: music.tint) }
+            if showsFace { FaceView(face: face, size: 18, color: music.tint) } else { EqualizerView(tint: music.tint, power: face.power) }
         case let .charging(percent): BatteryGauge(percent: percent, color: .green)
         case .timer: if let countdown { CountdownLabel(countdown: countdown) }
         case .timerDone: Text("Done")
@@ -289,9 +289,10 @@ private struct Ringing: ViewModifier {
 /// Decorative bars; they don't analyze the sound. 30 frames a second is smooth at this size and easy on the battery.
 private struct EqualizerView: View {
     let tint: Color
+    let power: PowerBudget
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1 / 30)) { timeline in
+        TimelineView(.animation(minimumInterval: 1 / Double(max(power.small, 1)), paused: power.small == 0)) { timeline in
             let time = timeline.date.timeIntervalSinceReferenceDate
             Canvas { context, size in
                 for bar in 0..<4 {

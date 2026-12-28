@@ -14,7 +14,7 @@ struct FaceView: View {
     var body: some View {
         Group {
             if face.mood == .grooving && isVisible && !isStill {
-                TimelineView(.animation(minimumInterval: 1 / 30)) { timeline in
+                TimelineView(.animation(minimumInterval: 1 / Double(max(face.power.small, 1)), paused: face.power.small == 0)) { timeline in
                     let beat = timeline.date.timeIntervalSinceReferenceDate * .pi / 0.55
                     features
                         .rotationEffect(.degrees(sin(beat / 2) * 9))
@@ -137,17 +137,19 @@ struct BoopPage: View {
 
 /// Two letters that drift while Boop sleeps.
 struct SnoreView: View {
+    /// It can go on for hours, so away from power the letters just change places now and then.
+    let power: PowerBudget
     @Environment(\.accessibilityReduceMotion) private var isStill
 
     var body: some View {
-        TimelineView(.periodic(from: .now, by: 1.6)) { timeline in
-            let isUp = !isStill && Int(timeline.date.timeIntervalSinceReferenceDate / 1.6) % 2 == 0
+        TimelineView(.periodic(from: .now, by: 3)) { timeline in
+            let isUp = !isStill && power.small > 0 && Int(timeline.date.timeIntervalSinceReferenceDate / 3) % 2 == 0
             HStack(alignment: .bottom, spacing: 1) {
                 Text("z").font(.system(size: 8, weight: .bold, design: .rounded)).offset(y: isUp ? 0 : 2)
                 Text("z").font(.system(size: 11, weight: .bold, design: .rounded)).offset(y: isUp ? -3 : 0)
             }
             .foregroundStyle(.white.opacity(0.6))
-            .animation(.easeInOut(duration: 0.8), value: isUp)
+            .animation(power == .pluggedIn ? .easeInOut(duration: 0.8) : nil, value: isUp)
         }
         .accessibilityHidden(true)
     }

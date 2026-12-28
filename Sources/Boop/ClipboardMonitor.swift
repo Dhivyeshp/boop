@@ -11,16 +11,29 @@ final class ClipboardMonitor: ObservableObject {
     private let pasteboard = NSPasteboard.general
     private var seen = 0
     private var timer: Timer?
+    private var interval = PowerBudget.pluggedIn.clipboardInterval
 
     func start() {
         guard timer == nil else { return }
         isOn = true
         seen = pasteboard.changeCount // what was copied before turning this on stays out
         // macOS has no notification for this; comparing a counter costs next to nothing.
-        let timer = Timer(timeInterval: 0.6, repeats: true) { [weak self] _ in
+        schedule()
+    }
+
+    /// Looks less often when power is short.
+    func setInterval(_ interval: Double) {
+        guard interval != self.interval else { return }
+        self.interval = interval
+        if timer != nil { schedule() }
+    }
+
+    private func schedule() {
+        timer?.invalidate()
+        let timer = Timer(timeInterval: interval, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.check() }
         }
-        timer.tolerance = 0.3
+        timer.tolerance = interval / 2
         RunLoop.main.add(timer, forMode: .common)
         self.timer = timer
     }
