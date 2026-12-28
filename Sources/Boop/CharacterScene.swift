@@ -247,6 +247,7 @@ final class CharacterScene {
         private var last: TimeInterval?
         private let lock = NSLock()
         private var wasResting = true
+        private var isRunning = false
         /// Called on the main thread when Boop starts or stops needing a fast screen.
         var onRest: ((Bool) -> Void)?
         private let draw: (CharacterMotion) -> Void
@@ -260,10 +261,21 @@ final class CharacterScene {
             wasResting = false
         }
 
+        /// Moving a node asks SceneKit for another frame. So it must stop too when the view does, or they keep each other awake.
+        func run(_ on: Bool) {
+            lock.lock()
+            isRunning = on
+            lock.unlock()
+        }
+
         func settle() { change { $0.settle() } }
         func advance(by seconds: Double) { change { $0.advance(by: seconds) } }
 
         func renderer(_ renderer: SCNSceneRenderer, updateAtTime time: TimeInterval) {
+            lock.lock()
+            let isRunning = self.isRunning
+            lock.unlock()
+            guard isRunning else { return }
             let passed = time - (last ?? time)
             last = time
             advance(by: passed)

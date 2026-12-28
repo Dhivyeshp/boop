@@ -36,6 +36,7 @@ struct CharacterView: View {
                 let isInSight = view.window?.occlusionState.contains(.visible) ?? false
                 let rate = isWanted && isInSight ? (isResting ? power.idle : power.lively) : 0
                 if rate > 0, view.preferredFramesPerSecond != rate { view.preferredFramesPerSecond = rate }
+                character?.puppet.run(rate > 0)
                 view.isPlaying = rate > 0
                 view.rendersContinuously = rate > 0
             }
