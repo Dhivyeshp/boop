@@ -31,6 +31,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var controller: NotchController?
     private var statusItem: NSStatusItem?
     private let popUpsItem = NSMenuItem(title: "Replace Volume and Brightness Pop-ups", action: #selector(togglePopUps), keyEquivalent: "")
+    private let faceItem = NSMenuItem(title: "Show Boop's Face", action: #selector(toggleFace), keyEquivalent: "")
     private let clipsItem = NSMenuItem(title: "Keep What I Copy", action: #selector(toggleClips), keyEquivalent: "")
     private let eventItem = NSMenuItem(title: "Show Next Calendar Event", action: #selector(toggleEvent), keyEquivalent: "")
     private let loginItem = NSMenuItem(title: "Open at Login", action: #selector(toggleLogin), keyEquivalent: "")
@@ -43,7 +44,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                                      accessibilityDescription: "Boop")
         let menu = NSMenu()
         menu.delegate = self
-        for item in [clipsItem, popUpsItem, eventItem, loginItem] {
+        for item in [faceItem, clipsItem, popUpsItem, eventItem, loginItem] {
             item.target = self
             menu.addItem(item)
         }
@@ -55,6 +56,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         popUpsItem.state = !Settings.replacesPopUps ? .off : AXIsProcessTrusted() ? .on : .mixed
+        faceItem.state = Settings.showsFace ? .on : .off
         clipsItem.state = Settings.keepsClips ? .on : .off
         eventItem.state = Settings.showsNextEvent ? .on : .off
         loginItem.state = SMAppService.mainApp.status == .enabled ? .on : .off
@@ -63,6 +65,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func togglePopUps() {
         // A dash in the menu means it is waiting for Accessibility: ask again instead of turning it off.
         controller?.model.setReplacesPopUps(popUpsItem.state != .on)
+    }
+
+    @objc private func toggleFace() {
+        controller?.model.setShowsFace(!Settings.showsFace)
     }
 
     @objc private func toggleClips() {

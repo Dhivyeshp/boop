@@ -76,7 +76,7 @@ struct NotchView: View {
                 .allowsHitTesting(model.isExpanded)
                 .accessibilityHidden(!model.isExpanded)
             if !model.isExpanded {
-                ClosedView(activity: model.activity, notch: model.geometry.notch, countdown: model.countdown, music: model.music)
+                ClosedView(activity: model.activity, notch: model.geometry.notch, countdown: model.countdown, music: model.music, face: model.face, showsFace: model.showsFace)
                     .compositingGroup()
                     .transition(Motion.closed)
             }
@@ -149,6 +149,8 @@ private struct ClosedView: View {
     let notch: CGSize
     let countdown: Countdown?
     @ObservedObject var music: MusicMonitor
+    @ObservedObject var face: FaceModel
+    let showsFace: Bool
 
     var body: some View {
         HStack(spacing: 0) {
@@ -164,6 +166,7 @@ private struct ClosedView: View {
     @ViewBuilder private var leading: some View {
         switch activity {
         case .none: EmptyView()
+        case .face: FaceView(face: face, size: 18)
         case .music: ArtworkView(image: music.artwork, radius: 5).frame(width: 22, height: 22)
         case .charging: Image(systemName: "bolt.fill").foregroundStyle(.green)
         case .timer: Image(systemName: countdown?.isPaused == true ? "pause.fill" : "timer").foregroundStyle(.orange)
@@ -178,7 +181,10 @@ private struct ClosedView: View {
     @ViewBuilder private var trailing: some View {
         switch activity {
         case .none: EmptyView()
-        case .music: EqualizerView(tint: music.tint)
+        case .face: if face.mood == .asleep { SnoreView() }
+        case .music:
+            // Boop dances in place of the bars.
+            if showsFace { FaceView(face: face, size: 18, color: music.tint) } else { EqualizerView(tint: music.tint) }
         case let .charging(percent): Text("\(percent)%").foregroundStyle(.green).monospacedDigit()
         case .timer: if let countdown { CountdownLabel(countdown: countdown).foregroundStyle(.orange) }
         case .timerDone: Text("Done").foregroundStyle(.orange)

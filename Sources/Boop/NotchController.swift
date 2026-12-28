@@ -111,6 +111,7 @@ final class NotchController {
 
     private func pointerMoved() {
         guard !model.isExpanded else { return }
+        lookAtPointer()
         guard isOverClosed else {
             pendingOpen?.cancel()
             pendingOpen = nil
@@ -124,6 +125,14 @@ final class NotchController {
             self.pendingOpen = nil
             if self.isOverClosed { self.open() }
         }
+    }
+
+    /// Lets Boop follow the pointer. Closed, the face is left of the camera; open, it is in the middle.
+    private func lookAtPointer() {
+        let shape = model.geometry.frame(for: model.isExpanded ? NotchGeometry.expandedSize
+                                                                : model.geometry.closedSize(for: model.activity))
+        let eyes = CGPoint(x: model.isExpanded ? shape.midX : shape.minX + 19, y: shape.midY)
+        model.face.look(at: NSEvent.mouseLocation, from: eyes)
     }
 
     // MARK: Turning pages
@@ -170,6 +179,7 @@ final class NotchController {
     }
 
     private func closeIfPointerLeft() {
+        lookAtPointer()
         // Stay open while a button is held: the progress bar may be mid-drag.
         guard model.isExpanded, NSEvent.pressedMouseButtons == 0,
               !model.geometry.isOverExpanded(NSEvent.mouseLocation) else { return }

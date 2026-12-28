@@ -9,7 +9,10 @@ enum Page: Int, CaseIterable {
 /// Everything the notch shows. Views read it; monitors feed it.
 @MainActor
 final class NotchModel: ObservableObject {
-    @Published var geometry: NotchGeometry
+    @Published var geometry: NotchGeometry {
+        didSet { updateFace() }
+    }
+    @Published private(set) var showsFace = Settings.showsFace
     @Published var isExpanded = false {
         didSet {
             guard isExpanded != oldValue else { return }
@@ -33,6 +36,7 @@ final class NotchModel: ObservableObject {
 
     let music = MusicMonitor()
     let clipboard = ClipboardMonitor()
+    let face = FaceModel()
     private let batteryMonitor = BatteryMonitor()
     private let volumeMonitor = VolumeMonitor()
     private let calendar = CalendarMonitor()
@@ -48,6 +52,7 @@ final class NotchModel: ObservableObject {
     func start() {
         music.onChange = { [weak self] song in
             self?.arbiter.isMusicPlaying = song?.isPlaying ?? false
+            self?.face.setMusic(playing: song?.isPlaying ?? false)
             self?.refreshActivity()
         }
         batteryMonitor.onChange = { [weak self] state in
@@ -55,6 +60,7 @@ final class NotchModel: ObservableObject {
             let justPluggedIn = self.battery.map { !$0.isPluggedIn && state.isPluggedIn } ?? false
             let isLow = self.battery.map { BatteryWarning.isDue(from: $0.percent, to: state.percent) } ?? false
             self.battery = state
+            self.face.setBattery(state)
             if isLow && !state.isPluggedIn { self.flash(.lowBattery(percent: state.percent), for: 5) }
             if justPluggedIn { self.flash(.charging(percent: state.percent), for: 3) }
         }
@@ -69,6 +75,8 @@ final class NotchModel: ObservableObject {
         }
         levelKeys.onKey = { [weak self] key, fine in self?.pressed(key, fine: fine) ?? false }
 
+        face.start()
+        updateFace()
         music.start()
         batteryMonitor.start()
         volumeMonitor.start()
@@ -127,6 +135,7 @@ final class NotchModel: ObservableObject {
             guard let self, !Task.isCancelled else { return }
             self.setCountdown(nil)
             NSSound(named: "Glass")?.play()
+            self.face.finishTimer()
             self.flash(.timerDone, for: 6)
         }
     }
@@ -136,6 +145,18 @@ final class NotchModel: ObservableObject {
     func setReplacesPopUps(_ on: Bool) {
         Settings.replacesPopUps = on
         if on { levelKeys.start(askForPermission: true) } else { levelKeys.stop() }
+    }
+
+    func setShowsFace(_ on: Bool) {
+        Settings.showsFace = on
+        showsFace = on
+        updateFace()
+    }
+
+    /// Without a real notch, the face would sit on top of the menu bar all day.
+    private func updateFace() {
+        arbiter.hasFace = showsFace && geometry.hasNotch
+        refreshActivity()
     }
 
     func setKeepsClips(_ on: Bool) {
