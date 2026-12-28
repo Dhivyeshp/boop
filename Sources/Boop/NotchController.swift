@@ -18,7 +18,7 @@ final class NotchPanel: NSPanel {
         ignoresMouseEvents = true
     }
 
-    /// Whether typing goes here after a click. Only the chat needs that; elsewhere a click must leave the keyboard alone.
+    /// Whether typing goes here after a click. Only pages to type on need that; elsewhere a click must leave the keyboard alone.
     var takesKeyboard = false {
         didSet {
             guard oldValue, !takesKeyboard, isKeyWindow else { return }
@@ -34,7 +34,7 @@ final class NotchPanel: NSPanel {
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         if event.modifierFlags.intersection(.deviceIndependentFlagsMask).subtracting(.capsLock) == .command,
            let action = ["x": #selector(NSText.cut(_:)), "c": #selector(NSText.copy(_:)), "v": #selector(NSText.paste(_:)),
-                         "a": #selector(NSText.selectAll(_:))][event.charactersIgnoringModifiers?.lowercased()],
+                         "a": #selector(NSText.selectAll(_:)), "z": Selector(("undo:"))][event.charactersIgnoringModifiers?.lowercased()],
            firstResponder?.tryToPerform(action, with: nil) == true { return true }
         return super.performKeyEquivalent(with: event)
     }
@@ -89,19 +89,26 @@ final class NotchController {
         }
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             let isHandled = MainActor.assumeIsolated { () -> Bool in
-                guard let self, event.keyCode == 53, event.window === self.panel, self.model.isExpanded else { return false } // Escape
+                guard let self, event.window === self.panel, self.model.isExpanded else { return false }
+                if self.model.page == .notes, event.charactersIgnoringModifiers == "n",
+                   event.modifierFlags.intersection([.command, .option, .control, .shift]) == .command {
+                    self.model.notes.add()
+                    return true
+                }
+                guard event.keyCode == 53 else { return false } // Escape
                 self.close()
                 return true
             }
             return isHandled ? nil : event
         }
         model.chat.onAsk = { [weak self] in self?.close() }
+        model.notes.onSwitch = { [weak self] in self?.panel.undoManager?.removeAllActions() }
         // A published value is announced before it is set, so act a moment later.
         pageWatcher = model.$page.dropFirst().removeDuplicates().sink { [weak self] _ in
             Task { @MainActor in self?.pageTurned() }
         }
         NotificationCenter.default.addObserver(forName: NSWindow.didBecomeKeyNotification, object: panel, queue: .main) { [weak self] _ in
-            Task { @MainActor in self?.model.chat.focus() }
+            Task { @MainActor in self?.focusText() }
         }
         NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification,
                                                object: nil, queue: .main) { [weak self] _ in
@@ -180,7 +187,7 @@ final class NotchController {
         let step: Int
         if event.phase.isEmpty && event.momentumPhase.isEmpty {
             // Shift turns a wheel sideways, which scrolls the strip of copied things.
-            step = event.scrollingDeltaX == 0 ? swipe.wheel(delta: event.scrollingDeltaY, now: Date()) : 0
+            step = event.scrollingDeltaX == 0 && !isOverTallText(event) ? swipe.wheel(delta: event.scrollingDeltaY, now: Date()) : 0
         } else {
             guard event.momentumPhase.isEmpty else { return } // coasting after the fingers left
             step = swipe.track(dx: event.scrollingDeltaX, dy: event.scrollingDeltaY, phase: phase(of: event),
@@ -196,6 +203,13 @@ final class NotchController {
         return event.phase.contains(.ended) || event.phase.contains(.cancelled) ? .ended : .changed
     }
 
+    /// A wheel scrolls a long note or a long list of them, and turns pages everywhere else.
+    private func isOverTallText(_ event: NSEvent) -> Bool {
+        guard let hit = panel.contentView?.hitTest(event.locationInWindow),
+              let list = (hit as? NSScrollView) ?? hit.enclosingScrollView, let document = list.documentView else { return false }
+        return document.frame.height > list.documentVisibleRect.height + 1
+    }
+
     /// Whether a list under the pointer still has room to move this way. At its end, the swipe turns the page.
     private func listCanScroll(under event: NSEvent) -> Bool {
         guard let content = panel.contentView, let hit = content.hitTest(event.locationInWindow),
@@ -206,18 +220,29 @@ final class NotchController {
 
     // MARK: Opening and closing
 
-    /// Going to the chat is a wish to type. Opening the notch by accident while it shows the chat is not,
+    /// Going to the chat or the notes is a wish to type. Opening the notch by accident while it shows them is not,
     /// so then it takes a click.
     private func pageTurned() {
-        panel.takesKeyboard = model.isExpanded && model.page == .chat
-        if panel.takesKeyboard { panel.makeKey() }
+        let hadKeyboard = panel.isKeyWindow
+        panel.takesKeyboard = model.isExpanded && model.page.takesKeyboard
+        guard panel.takesKeyboard else { return }
+        panel.makeKey()
+        if hadKeyboard { focusText() } // from one to the other, without the panel becoming key again
+    }
+
+    private func focusText() {
+        switch model.page {
+        case .chat: model.chat.focus()
+        case .notes: model.notes.focus()
+        default: break
+        }
     }
 
     private func open() {
         if isDraggingFiles { model.page = .clips }
         model.isExpanded = true
         panel.ignoresMouseEvents = false
-        panel.takesKeyboard = model.page == .chat
+        panel.takesKeyboard = model.page.takesKeyboard
         NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
         leaveTimer = Timer.scheduledTimer(withTimeInterval: 0.05, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.closeIfPointerLeft() }
@@ -239,6 +264,7 @@ final class NotchController {
         leaveTimer = nil
         panel.ignoresMouseEvents = true
         panel.takesKeyboard = false
+        model.notes.save()
         model.isExpanded = false
     }
 }

@@ -14,7 +14,7 @@ struct BoopApp {
         if let flag = CommandLine.arguments.firstIndex(of: "--demo"), CommandLine.arguments.count > flag + 1 {
             let app = NSApplication.shared
             app.setActivationPolicy(.accessory)
-            Snapshots.demo(page: ["timer": .timer, "clips": .clips, "chat": .chat, "boop": .boop][CommandLine.arguments[flag + 1]] ?? .music)
+            Snapshots.demo(page: ["timer": .timer, "clips": .clips, "chat": .chat, "notes": .notes, "boop": .boop][CommandLine.arguments[flag + 1]] ?? .music)
             return
         }
         #endif
@@ -51,6 +51,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         item.menu = menu
         statusItem = item
         if !Settings.hasSeenWelcome { showWelcome() }
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        controller?.model.notes.save()
     }
 
     @objc private func showWelcome() {

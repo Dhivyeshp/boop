@@ -100,7 +100,7 @@ private struct Backdrop: View {
     private var tint: Color {
         switch page {
         case .music: return music.tint.opacity(music.artwork == nil ? 0.06 : 0.2)
-        case .timer, .clips, .chat, .boop: return .white.opacity(0.07)
+        case .timer, .clips, .notes, .chat, .boop: return .white.opacity(0.07)
         }
     }
 
@@ -325,6 +325,7 @@ private struct ExpandedView: View {
                 tab(.music, "music.note", "Now playing")
                 tab(.timer, "timer", "Timer")
                 tab(.clips, "doc.on.clipboard", "Copied")
+                tab(.notes, "note.text", "Notes")
                 tab(.chat, "bubble.left", "Ask Claude")
                 tab(.boop, "face.smiling", "Boop")
                 Spacer()
@@ -401,6 +402,7 @@ private extension ExpandedView {
         case .music: PlayerView(music: music, isVisible: model.isExpanded && model.page == .music)
         case .timer: TimerView(model: model)
         case .clips: ClipsView(clipboard: clipboard) { model.setKeepsClips(true) }
+        case .notes: NotesView(notes: model.notes)
         case .chat: ChatView(chat: model.chat)
         case .boop: BoopPage(face: model.face, isVisible: model.isExpanded && model.page == .boop)
         }

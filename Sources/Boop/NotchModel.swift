@@ -4,7 +4,10 @@ import Combine
 
 /// The sections of the open notch.
 enum Page: Int, CaseIterable {
-    case music, timer, clips, chat, boop
+    case music, timer, clips, notes, chat, boop
+
+    /// Pages to type on.
+    var takesKeyboard: Bool { self == .notes || self == .chat }
 }
 
 /// Everything the notch shows. Views read it; monitors feed it.
@@ -40,6 +43,7 @@ final class NotchModel: ObservableObject {
     let face = FaceModel()
     let chat = ChatModel()
     let keepAwake = KeepAwake()
+    let notes = NotesModel()
     private let batteryMonitor = BatteryMonitor()
     private let volumeMonitor = VolumeMonitor()
     private let calendar = CalendarMonitor()
@@ -87,6 +91,7 @@ final class NotchModel: ObservableObject {
 
         powerWatch = face.$power.sink { [weak self] in self?.clipboard.setInterval($0.clipboardInterval) }
         face.start()
+        notes.start()
         updateFace()
         if Settings.hasSeenWelcome { music.start() }
         batteryMonitor.start()

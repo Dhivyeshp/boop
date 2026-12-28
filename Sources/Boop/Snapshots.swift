@@ -65,6 +65,13 @@ enum Snapshots {
             model.isExpanded = true
             save(model, as: name, in: folder)
         }
+        for (name, texts) in [("notes-empty", []), ("notes", ["Groceries\nOat milk\nCoffee beans\nLemons\nBread, the dark one", "Ideas for the talk", "Call the dentist on Monday about moving the appointment"])] {
+            let model = NotchModel.sample()
+            model.notes.setSample(texts)
+            model.page = .notes
+            model.isExpanded = true
+            save(model, as: name, in: folder)
+        }
         for step in WelcomeView.Step.allCases {
             let model = NotchModel.sample()
             model.face.setSample(step == .done ? .proud : .awake)
@@ -80,20 +87,59 @@ enum Snapshots {
         saveMotion(.sample(activity: .music, song: song, artwork: cover), in: folder)
     }
 
+    /// Types two notes, deletes one, undoes that, and reads back what is on disk.
+    private static func tryNotes(_ model: NotchModel, in panel: NotchPanel) {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("boop-notes-\(UUID().uuidString)")
+        model.notes.start(in: folder)
+        Task {
+            func pause(_ seconds: Double) async { try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000)) }
+            func saved() -> [String] {
+                let copy = NotesModel()
+                copy.start(in: folder)
+                return copy.book.notes.map(\.text)
+            }
+            await pause(0.5)
+            panel.takesKeyboard = true
+            panel.makeKey()
+            model.notes.focus()
+            await pause(0.4)
+            for letter in "Milk\rEggs" { press(String(letter), code: letter == "\r" ? 36 : 0, in: panel) }
+            await pause(0.4)
+            model.notes.add()
+            await pause(0.4)
+            for letter in "Second" { press(String(letter), in: panel) }
+            await pause(1.2) // saved by itself
+            print("Notes typed: \(saved())")
+            model.notes.removeCurrent()
+            model.notes.save()
+            print("Notes after deleting: \(saved())")
+            model.notes.restore()
+            model.notes.save()
+            print("Notes after undoing: \(saved())")
+            try? Data("broken".utf8).write(to: folder.appendingPathComponent("notes.json"))
+            let copy = NotesModel()
+            copy.start(in: folder)
+            let kept = (try? FileManager.default.contentsOfDirectory(atPath: folder.path))?.contains { $0.hasPrefix("notes-damaged") } ?? false
+            print("Damaged notes kept: \(kept), said so: \(copy.problem != nil)")
+            fflush(stdout)
+        }
+    }
+
+    private static func press(_ text: String, code: UInt16 = 0, _ flags: NSEvent.ModifierFlags = [], in panel: NSPanel) {
+        for type in [NSEvent.EventType.keyDown, .keyUp] {
+            guard let event = NSEvent.keyEvent(with: type, location: .zero, modifierFlags: flags, timestamp: ProcessInfo.processInfo.systemUptime,
+                                               windowNumber: panel.windowNumber, context: nil, characters: text,
+                                               charactersIgnoringModifiers: text, isARepeat: false, keyCode: code) else { continue }
+            NSApp.postEvent(event, atStart: false)
+        }
+    }
+
     /// Types and pastes a question the way a person would, and prints the link instead of opening it.
     private static func tryChat(_ model: NotchModel, in panel: NotchPanel) {
         model.chat.open = { url in
             print("Chat test: \(url)")
             fflush(stdout)
             return true
-        }
-        func press(_ text: String, code: UInt16 = 0, _ flags: NSEvent.ModifierFlags = []) {
-            for type in [NSEvent.EventType.keyDown, .keyUp] {
-                guard let event = NSEvent.keyEvent(with: type, location: .zero, modifierFlags: flags, timestamp: ProcessInfo.processInfo.systemUptime,
-                                                   windowNumber: panel.windowNumber, context: nil, characters: text,
-                                                   charactersIgnoringModifiers: text, isARepeat: false, keyCode: code) else { continue }
-                NSApp.postEvent(event, atStart: false)
-            }
         }
         Task {
             func pause(_ seconds: Double) async { try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000)) }
@@ -102,13 +148,13 @@ enum Snapshots {
             panel.makeKey()
             model.chat.focus()
             await pause(0.3)
-            for letter in "Hello " { press(String(letter)) }
+            for letter in "Hello " { press(String(letter), in: panel) }
             await pause(0.3)
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setString("from the notch", forType: .string)
-            press("v", code: 9, .command)
+            press("v", code: 9, .command, in: panel)
             await pause(0.3)
-            if ProcessInfo.processInfo.environment["BOOP_SEND"] != nil { press("\r", code: 36) }
+            if ProcessInfo.processInfo.environment["BOOP_SEND"] != nil { press("\r", code: 36, in: panel) }
         }
     }
 
@@ -161,6 +207,7 @@ enum Snapshots {
         print("Reduce Transparency: \(NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency)")
         fflush(stdout)
         if page == .chat { tryChat(model, in: panel) }
+        if page == .notes { tryNotes(model, in: panel) }
         NSApplication.shared.run()
     }
 
