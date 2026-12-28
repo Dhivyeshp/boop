@@ -1,5 +1,5 @@
 import BoopCore
-import EventKit
+@preconcurrency import EventKit
 
 /// Reads the next event in the coming 12 hours. Nothing is stored or sent.
 @MainActor
