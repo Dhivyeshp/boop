@@ -109,6 +109,7 @@ enum Snapshots {
         for section in SettingsView.Section.allCases {
             let model = NotchModel.sample()
             model.time.setSample(clocks: ["Asia/Tokyo"])
+            if section == .general { model.updater.setSample("9.0.0") }
             save(SettingsView(model: model, section: section), size: GlassWindow.settingsSize, as: "settings-\(section.rawValue)", in: folder)
         }
         for theme in Theme.allCases {

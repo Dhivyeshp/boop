@@ -51,6 +51,16 @@ final class Updater: ObservableObject {
         return Release(data, repository: repository)
     }
 
+    #if DEBUG
+    func setSample(_ version: String) {
+        let page = "https://github.com/\(Self.repository)/releases"
+        release = Release(Data("""
+        {"tag_name":"v\(version)","html_url":"\(page)/tag/v\(version)","draft":false,"prerelease":false,"assets":[{"name":"Boop.zip",
+        "browser_download_url":"\(page)/download/v\(version)/Boop.zip","digest":"sha256:\(String(repeating: "0", count: 64))"}]}
+        """.utf8), repository: Self.repository)
+    }
+    #endif
+
     func install() {
         guard let release, state != .installing else { return }
         let app = Bundle.main.bundleURL

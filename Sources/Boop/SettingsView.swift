@@ -189,7 +189,8 @@ private struct GeneralSettings: View {
         Card(title: "Updates") {
             SwitchRow(title: "Look for updates", detail: "Asks GitHub once a day. Nothing is installed until you say so.", isOn: Settings.checksForUpdates) { Settings.checksForUpdates = $0; model.settingsChanged() }
             Row(title: updater.release.map { "Boop \($0.version) is out" } ?? "You have \(Updater.current)", detail: status) {
-                if updater.release != nil {
+                if let release = updater.release {
+                    Button("What's new") { NSWorkspace.shared.open(release.page) }
                     Button("Update", action: updater.install).disabled(updater.state == .installing)
                 } else {
                     Button("Check now") { Task { await updater.check() } }.disabled(updater.state == .checking)
