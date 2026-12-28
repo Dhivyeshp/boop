@@ -41,10 +41,11 @@ public struct NotchGeometry: Equatable, Sendable {
 
     /// Whether the pointer is on the closed notch. Without one, only a thin strip
     /// at the screen edge counts, so menu bar items stay easy to reach.
-    public func isOverClosed(_ point: CGPoint, activity: Activity) -> Bool {
+    /// `margin` makes the target bigger, for a file being dragged to it.
+    public func isOverClosed(_ point: CGPoint, activity: Activity, margin: CGFloat = 0) -> Bool {
         var size = closedSize(for: activity)
         if size.height == 0 { size.height = 4 }
-        return Self.contains(frame(for: size), point)
+        return Self.contains(frame(for: size).insetBy(dx: -margin, dy: -margin), point)
     }
 
     public func isOverExpanded(_ point: CGPoint) -> Bool {

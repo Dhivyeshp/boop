@@ -31,6 +31,12 @@ final class NotchTests: XCTestCase {
         XCTAssertFalse(external.isOverClosed(CGPoint(x: 2472, y: 1165), activity: .none))
     }
 
+    func testDraggedFilesGetABiggerTarget() {
+        let justBelow = CGPoint(x: 756, y: 982 - 32 - 15)
+        XCTAssertFalse(macBook.isOverClosed(justBelow, activity: .none))
+        XCTAssertTrue(macBook.isOverClosed(justBelow, activity: .none, margin: 20))
+    }
+
     func testTransientCoversMusicThenGivesWay() {
         var arbiter = ActivityArbiter()
         arbiter.isMusicPlaying = true
