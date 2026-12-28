@@ -66,11 +66,12 @@ reads the logs on this Mac.
 
 ## Known limits
 
-- Replacing the pop-ups needs Accessibility access. The settings say so while it waits for that. After rebuilding
-  the app, macOS may ask again: remove Boop from the Accessibility list and add it back.
+- Replacing the pop-ups needs Accessibility access. The settings say so while it waits for that. After an update
+  or a rebuild, macOS may ask again, because the app isn't signed with a paid developer account: remove Boop from the Accessibility list and add it back.
 - Brightness covers the built-in display only, through a macOS call Apple doesn't document, so an update may stop it.
 - Music from browsers and other apps isn't shown: macOS has no public API for it.
 - Microphones that are part of a headset or other device that also plays sound aren't noticed: macOS only says that the whole device is running.
 - Changes of the Focus mode aren't shown: reading it would need access to the whole disk.
 - Updates are checked against the SHA-256 that GitHub publishes, over a secure connection. They aren't signed with a separate key.
+  If macOS doesn't let Boop replace itself, the download page opens instead.
 - The app isn't notarized, so a copy sent to another Mac is blocked until allowed in Privacy & Security.
