@@ -118,7 +118,8 @@ public struct CharacterMotion: Sendable {
         default: return .open
         }
     }
-    private var wantedOpenness: Double { eyes != .open ? 1 : pose.isBlinking ? 0.06 : pose.mood == .tired ? 0.5 : 1 }
+    /// A blink leaves a sliver of eye, which reads as lashes. Shut lids are bare.
+    private var wantedOpenness: Double { eyes != .open ? 1 : pose.isBlinking ? 0.3 : pose.mood == .tired ? 0.5 : 1 }
     private var wantsMouthOpen: Bool { [.yawning, .booped, .grooving, .tickled, .excited].contains(pose.mood) }
 
     private mutating func move(_ time: Double) {

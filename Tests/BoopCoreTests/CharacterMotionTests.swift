@@ -42,10 +42,10 @@ final class CharacterMotionTests: XCTestCase {
             motion.advance(by: 1.0 / 60)
             seen.append(motion.openness)
         }
-        XCTAssertLessThan(seen.min()!, 0.1, "it shuts all the way")
+        XCTAssertLessThan(seen.min()!, 0.32, "it shuts, but for the lashes")
         XCTAssertGreaterThan(seen.last!, 0.98)
         XCTAssertLessThan(zip(seen, seen.dropFirst()).map { abs($0 - $1) }.max()!, 0.3)
-        XCTAssertGreaterThan(seen.filter { $0 > 0.12 && $0 < 0.95 }.count, 10, "with frames in between")
+        XCTAssertGreaterThan(seen.filter { $0 > 0.35 && $0 < 0.95 }.count, 8, "with frames in between")
     }
 
     func testPressSquashesAndLettingGoSpringsBack() {
