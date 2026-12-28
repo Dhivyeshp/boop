@@ -1,5 +1,10 @@
 # What's new
 
+## 0.4.1
+
+- Opening Boop while it is already running shows the settings
+- A settings button in the open notch, next to the battery
+
 ## 0.4.0
 
 **New pages**
