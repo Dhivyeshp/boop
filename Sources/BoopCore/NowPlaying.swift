@@ -20,9 +20,53 @@ public enum Player: String, CaseIterable, Sendable {
             set t to current track
             set s to player state as text
             set out to s & linefeed & (name of t) & linefeed & (artist of t) & linefeed & (album of t)
-            return out & linefeed & (duration of t) & linefeed & (player position)
+            set out to out & linefeed & (duration of t) & linefeed & (player position)
+            set {mixed, again, liked} to {"", "", ""}
+            \(self == .music ? """
+            try
+                set mixed to shuffle enabled as text
+                set again to song repeat as text
+            end try
+            try
+                set liked to favorited of t as text
+            end try
+            """ : """
+            try
+                set mixed to shuffling as text
+                set again to repeating as text
+            end try
+            """)
+            return out & linefeed & mixed & linefeed & again & linefeed & liked
         end tell
         """
+    }
+
+    // What to tell the player, inside its `tell` block.
+
+    public func shuffleCommand(_ on: Bool) -> String {
+        "set \(self == .music ? "shuffle enabled" : "shuffling") to \(on)"
+    }
+
+    public func repeatCommand(_ mode: RepeatMode) -> String {
+        self == .music ? "set song repeat to \(mode.rawValue)" : "set repeating to \(mode != .off)"
+    }
+
+    /// Only Music lets other apps do this.
+    public func favoriteCommand(_ on: Bool) -> String? {
+        self == .music ? "set favorited of current track to \(on)" : nil
+    }
+}
+
+public enum RepeatMode: String, Sendable {
+    case off, all, one
+
+    /// What the next click brings. Spotify can't be asked to repeat one song.
+    public func next(for player: Player) -> RepeatMode {
+        switch self {
+        case .off: return .all
+        case .all: return player == .music ? .one : .off
+        case .one: return .off
+        }
     }
 }
 
@@ -36,6 +80,10 @@ public struct NowPlaying: Equatable, Sendable {
     /// Position at `measuredAt`.
     public var position: TimeInterval
     public var measuredAt: Date
+    // Nil when the player doesn't say, and then there is no button for it.
+    public var isShuffling: Bool?
+    public var repeatMode: RepeatMode?
+    public var isFavorite: Bool?
 
     /// Changes when the song does, not when it is paused or scrubbed.
     public var trackID: String { [player.rawValue, title, artist, album].joined(separator: "\u{1F}") }
@@ -53,6 +101,18 @@ public struct NowPlaying: Equatable, Sendable {
         duration = player == .spotify ? length / 1000 : length // Spotify answers in milliseconds
         position = Self.number(lines[5])
         measuredAt = now
+        let extras = (lines.dropFirst(6) + ["", "", ""]).map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+        isShuffling = Bool(extras[0])
+        repeatMode = RepeatMode(rawValue: extras[1]) ?? Bool(extras[1]).map { $0 ? .all : .off }
+        isFavorite = Bool(extras[2])
+    }
+
+    /// The broadcasts leave these out, so they stay as they were until the player is asked.
+    public mutating func keepExtras(of old: NowPlaying?) {
+        guard let old, old.player == player else { return }
+        isShuffling = isShuffling ?? old.isShuffling
+        repeatMode = repeatMode ?? old.repeatMode
+        if old.trackID == trackID { isFavorite = isFavorite ?? old.isFavorite }
     }
 
     /// Parses the player's broadcast, which needs no permission.
