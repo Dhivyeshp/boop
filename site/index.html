@@ -47,6 +47,9 @@ svg{display:block}.ic{width:20px;height:20px;fill:none;stroke:currentColor;strok
 .round{width:44px;height:44px;border-radius:50%;display:grid;place-items:center}.round.go{background:#fff;color:#000}
 #timer{justify-items:center;align-content:center;gap:12px}#clock{font-size:54px;font-weight:500;line-height:1;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
 .pill{min-height:44px;padding:0 18px;border-radius:22px;background:#ffffff1f;box-shadow:inset 0 0 0 1px #ffffff2e;font-weight:500;font-size:15px}
+#today{grid-template-columns:auto 1fr 1fr;gap:12px}.day{padding-right:8px}.day b{display:block;font-size:14px;color:#ffa53d}.day span{font-size:46px;font-weight:600;line-height:1.05}
+.plans{align-self:stretch;margin:22px 0;padding:10px 14px;border-radius:14px;background:#ffffff14;box-shadow:inset 0 0 0 1px #ffffff2e;font-size:14px;line-height:1.35}.plans li{min-height:44px;display:flex;gap:8px;align-items:center}
+.plans button{display:flex;gap:9px;align-items:center;min-height:44px;text-align:left}.plans button::before{content:"";flex:none;width:14px;height:14px;border-radius:50%;box-shadow:inset 0 0 0 1.6px #fff9}.plans [aria-pressed=true]{opacity:.55;text-decoration:line-through}.plans [aria-pressed=true]::before{background:#ffa53d;box-shadow:none}
 #clips ul{display:flex;gap:10px;overflow-x:auto;padding-bottom:4px}#clips li{flex:none;width:122px;height:122px;border-radius:14px;background:#ffffff1a;box-shadow:inset 0 0 0 1px #ffffff2e;padding:11px;font-size:13px;line-height:1.4;overflow:hidden}
 #ask{align-content:center;gap:10px;text-align:center}#ask a{display:flex;align-items:center;justify-content:space-between;height:52px;padding:0 4px 0 20px;border-radius:26px;background:#ffffff1f;box-shadow:inset 0 0 0 1px #ffffff3d;text-decoration:none;text-align:left;font-size:15px}
 .hero>div:last-child{padding:clamp(40px,6vw,68px) 16px 0;display:grid;gap:18px;justify-items:center}
@@ -69,7 +72,7 @@ svg{display:block}.ic{width:20px;height:20px;fill:none;stroke:currentColor;strok
 .private .in{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:24px 56px}.private li+li{margin-top:10px}
 footer{padding:36px max(5vw,16px);display:flex;flex-wrap:wrap;gap:8px 28px;justify-content:space-between;align-items:center;font-size:14px;color:var(--soft);max-width:1200px;margin:auto}footer a{padding:12px 0}
 @media(max-width:860px){.bar{display:none}.live{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:420px){.tabs{padding-inline:8px}.tabs i{display:none}#music{grid-template-columns:92px 1fr}#boop{gap:12px}#boop img{width:150px;height:150px}}
+@media(max-width:420px){.tabs{padding-inline:8px}.tabs i{display:none}#music{grid-template-columns:92px 1fr}#today{grid-template-columns:auto 1fr;gap:8px}#today .plans:not(#tasks){display:none}#boop{gap:12px}#boop img{width:150px;height:150px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 </style>
 </head>
@@ -95,6 +98,9 @@ footer{padding:36px max(5vw,16px);display:flex;flex-wrap:wrap;gap:8px 28px;justi
         <button class="round go" id="play" aria-label="Play or pause"></button></div>
     </div>
     <div class="pane" id="timer" role="tabpanel" hidden><div id="clock">25:00</div><div class="row"><button class="pill" id="run">Start</button><button class="pill" id="more">+1 min</button></div></div>
+    <div class="pane" id="today" role="tabpanel" hidden><div class="day"><b id="weekday"></b><span id="date"></span></div>
+      <ul class="plans"><li><span class="dim">10:00</span> Design review</li><li><span class="dim">12:30</span> Lunch with Sam</li></ul>
+      <ul class="plans" id="tasks"><li><button aria-pressed="false">Send the invoice</button></li><li><button aria-pressed="true">Water the plants</button></li></ul></div>
     <div class="pane" id="clips" role="tabpanel" hidden><ul tabindex="0" aria-label="Copied things"><li>Bring the charger and the blue notebook on Friday</li><li style="background:linear-gradient(150deg,#a9b4bd,#7a7f88 55%,#3f4650)"></li><li>example.com/ trip-ideas</li><li>holiday-plans.pdf</li></ul></div>
     <div class="pane" id="ask" role="tabpanel" hidden><a href="https://claude.ai/new?q=How%20do%20I%20type%20an%20emoji%20on%20a%20Mac%3F" target="_blank" rel="noopener">How do I type an emoji on a Mac?<span class="round go"><svg class="ic" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg></span></a><span class="dim">Opens in your browser, with your own Claude account</span></div>
   </div>
@@ -167,7 +173,7 @@ $('shut').innerHTML=shut('<div class="cover"></div>',`<div class="dance">${face(
 // the notch
 const ic=d=>`<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 const tabs=[['boop','Boop','<circle cx="12" cy="12" r="9"/><path d="M9 9v1.500M15 9v1.500M8.500 14.500q3.500 3 7 0"/>','#ffffff1c'],['music','Now playing','<path d="M9 18V5l11-2v13"/><circle cx="6.500" cy="18" r="2.500"/><circle cx="17.500" cy="16" r="2.500"/>','#9fb6cc40'],
- ['timer','Timer','<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M10 2h4"/>','#ffffff1c'],['clips','Copied things','<rect x="5" y="4" width="14" height="17" rx="3"/><path d="M9 4h6M9 11h6M9 15h4"/>','#ffffff1c'],['ask','Ask Claude','<path d="M4 6a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-6l-5 4v-4a3 3 0 0 1-2-3z"/>','#ffffff1c']];
+ ['timer','Timer','<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M10 2h4"/>','#ffffff1c'],['today','Today','<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M8 3v4M16 3v4"/>','#ffffff1c'],['clips','Copied things','<rect x="5" y="4" width="14" height="17" rx="3"/><path d="M9 4h6M9 11h6M9 15h4"/>','#ffffff1c'],['ask','Ask Claude','<path d="M4 6a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-6l-5 4v-4a3 3 0 0 1-2-3z"/>','#ffffff1c']];
 const bar=document.querySelector('.tabs'),notch=$('top');
 bar.innerHTML=tabs.map(([id,name,d])=>`<button role="tab" id="t-${id}" aria-controls="${id}" aria-label="${name}" title="${name}">${ic(d)}</button>`).join('')+'<i>82%</i>';
 const show=id=>{for(const [t,,,glow] of tabs){const on=t===id;$(t).hidden=!on;$('t-'+t).setAttribute('aria-selected',on);$('t-'+t).tabIndex=on?0:-1;if(on)notch.style.setProperty('--glow',glow)}};
@@ -192,6 +198,9 @@ let left=1500,end=0;const draw=()=>{if(end){left=Math.max(0,Math.round((end-Date
 $('run').onclick=()=>{if(!end&&!left)left=1500;end=end?0:Date.now()+left*1000;draw()};
 $('more').onclick=()=>{left+=60;if(end)end+=60000;draw()};setInterval(draw,250);
 }
+const now=new Date();$('weekday').textContent=now.toLocaleDateString('en',{weekday:'long'});$('date').textContent=now.getDate();
+$('tasks').onclick=e=>{const b=e.target.closest('button');if(b)b.setAttribute('aria-pressed',b.getAttribute('aria-pressed')!=='true')};
+
 </script>
 </body>
 </html>
