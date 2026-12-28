@@ -477,6 +477,17 @@ enum Snapshots {
             }
             wait(0.6)
         }
+        // Away from the music for a while and back: the light and the bar should already be where they belong.
+        model.isExpanded = true
+        model.page = .notes
+        wait(4)
+        draw(view, as: "motion-turn-0", in: folder)
+        let start = Date()
+        model.page = .music
+        for step in 1...6 {
+            wait(max(0.005, start.addingTimeInterval(Double(step) * 0.12).timeIntervalSinceNow))
+            draw(view, as: "motion-turn-\(step)", in: folder)
+        }
         window.close()
     }
 
