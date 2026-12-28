@@ -33,6 +33,14 @@ jobs:
           kill $demo
           cat frames.log
           awk '/Frames a second/ { ok = $5 + 0 >= 12 && $7 + 0 >= 45 && $9 + 0 == 0 } END { exit !ok }' frames.log
+      - name: The players understand Boop's scripts
+        run: |
+          .build/debug/Boop --demo music > music.log & demo=$!
+          for _ in $(seq 40); do grep -q "Music test: \(volume\|this\)" music.log && break; sleep 0.5; done
+          kill $demo
+          cat music.log
+          grep -q "Music test: Music understands" music.log
+          ! grep -q "Broken" music.log
       - name: Notes are typed, saved, deleted and brought back
         run: |
           .build/debug/Boop --demo notes > notes.log & demo=$!
