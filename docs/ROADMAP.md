@@ -28,10 +28,10 @@ The part no other notch app has: Boop is a little character who lives in the not
 - [x] Falls asleep after a while, wakes up when the notch is opened
 - [x] Moods: tired at low battery, happy when charging, proud when a timer ends
 - [x] Reacts to being clicked ("boop!") with a squish and a soft sound
-- [ ] A choice of faces
+- [x] A choice of faces
 - [x] Yawns before falling asleep
-- [ ] Tickling: something special after many boops in a row
-- [ ] Excited when a file is dragged close
+- [x] Tickling: something special after many boops in a row
+- [x] Excited when a file is dragged close
 - [x] Glances around, hops and tilts when nothing is going on
 - [x] An off switch, and stillness when Reduce Motion is on
 
@@ -39,106 +39,107 @@ The part no other notch app has: Boop is a little character who lives in the not
 
 - [x] App icon
 - [x] Settings window
-- [ ] More settings: alerts, shortcuts, hover delay
+- [x] More settings: alerts, hover delay, and a page for each part
 - [x] Welcome tour that explains each permission before asking
 - [ ] Keyboard shortcut to open the notch
-- [ ] Choose which display Boop lives on, or all of them
-- [ ] Respect Reduce Motion, Reduce Transparency and Increase Contrast
+- [x] Choose which display Boop lives on, or all of them
+- [x] Respect Reduce Motion, Reduce Transparency and Increase Contrast
 - [ ] VoiceOver through every page
 - [ ] Translations
 - [ ] Signed and notarized builds
-- [ ] Automatic updates
+- [x] Automatic updates
 - [x] Universal build for Intel Macs
 - [x] A site with a download button
-- [ ] A disk image to download
+- [x] A disk image to download
 
 ## Look and feel
 
-- [ ] Themes: black, glass, album colors to choose from
-- [ ] Adjustable size, hover delay and bounce
-- [ ] Reorder and hide pages
-- [ ] A minimal mode with just the essentials
-- [ ] Swipe on the closed notch to skip songs
-- [ ] Songs slide in the direction you skip
-- [ ] Numbers that roll when they change
-- [ ] Optional sounds
+- [x] Themes: black, glass, album colors to choose from
+- [x] Adjustable size, hover delay and bounce
+- [x] Reorder and hide pages
+- [x] A minimal mode with just the essentials
+- [x] Swipe on the closed notch to skip songs
+- [x] Songs slide in the direction you skip
+- [x] Numbers that roll when they change
+- [x] Optional sounds
 
 ## Music
 
 - [x] Shuffle, repeat and favorites
 - [x] Choose the sound output
 - [x] Volume slider on the player
-- [ ] Peek at the title when the song changes
+- [x] Peek at the title when the song changes
 - [x] Click the cover to open the player
 - [ ] Bars that follow the actual sound
-- [ ] Lyrics
+- [x] Lyrics
 - [ ] Media from browsers and other apps, if macOS allows it
 
 ## Time
 
-- [ ] Custom timer length, and remembering the last one
-- [ ] Several timers at once
-- [ ] Save your own presets
-- [ ] Remind again if a finished timer goes unnoticed
-- [ ] Focus sessions with breaks
-- [ ] Stopwatch
-- [ ] Clocks for other cities
-- [ ] Reminders to rest your eyes, stand up or drink water
+- [x] Custom timer length, and remembering the last one
+- [x] Several timers at once
+- [x] Save your own presets
+- [x] Remind again if a finished timer goes unnoticed
+- [x] Focus sessions with breaks
+- [x] Stopwatch
+- [x] Clocks for other cities
+- [x] Reminders to rest your eyes, stand up or drink water
 
 ## Calendar
 
-- [ ] Today at a glance
+- [x] Today at a glance
 - [x] Heads-up before an event starts
-- [ ] Join button for video calls
-- [ ] Choose which calendars count
-- [ ] Reminders due today, ticked off from the notch
+- [x] Join button for video calls
+- [x] Choose which calendars count
+- [x] Reminders due today, ticked off from the notch
 
 ## Copied things and files
 
-- [ ] Pin items so they stay
-- [ ] Search
-- [ ] Quick Look with the space bar
-- [ ] Previews of files instead of icons
-- [ ] AirDrop and Share
-- [ ] Drag several files out at once
-- [ ] Apps to ignore
-- [ ] Optionally keep items after quitting
+- [x] Pin items so they stay
+- [x] Search
+- [x] Quick Look, from the menu of a tile
+- [x] Previews of files instead of icons
+- [x] AirDrop and Share
+- [x] Drag several files out at once
+- [x] Apps to ignore
+- [x] Optionally keep items after quitting
 
 ## Alerts beside the camera
 
-- [ ] Microphone or camera in use
-- [ ] Downloads in progress
-- [ ] Charging speed in watts and time until full
-- [ ] Focus mode changes
-- [ ] Battery level of headphones, mouse and keyboard
-- [ ] Going offline and coming back
-- [ ] Caps Lock and keyboard language
-- [ ] Screen recording
+- [x] Microphone or camera in use
+- [x] Downloads in progress
+- [x] Charging speed in watts and time until full
+- [ ] Focus mode changes: reading it needs access to the whole disk
+- [x] Battery level of headphones, mouse and keyboard
+- [x] Going offline and coming back
+- [x] Caps Lock and keyboard language
+- [ ] Screen recording: macOS has no public way to tell
 
 ## Ask Claude
 
 - [ ] A shortcut that opens it ready to type
-- [ ] Ask about something you copied
+- [x] Ask about something you copied
 - [ ] Answers in the notch, if there is a way without an API key
 
 ## Handy tools
 
 - [x] Keep the Mac awake
-- [ ] Mirror to check yourself before a call
+- [x] Mirror to check yourself before a call
 - [x] Quick notes
-- [ ] Search the notes, and add copied text to one
-- [ ] Color picker
-- [ ] Weather
-- [ ] Processor, memory and network at a glance
-- [ ] Run your Shortcuts
-- [ ] AI coding assistant usage and limits
-- [ ] A way for other apps and scripts to show something in the notch
+- [x] Search the notes, and add copied text to one
+- [x] Color picker
+- [x] Weather
+- [x] Processor, memory and network at a glance
+- [x] Run your Shortcuts
+- [x] Claude Code tokens used today
+- [ ] Limits of an AI plan: nothing on the Mac says what they are
+- [x] A way for other apps and scripts to show something in the notch
 - [ ] Now playing and timer on the lock screen, if macOS allows it
 
 ## Quality
 
-- [ ] Fail the build when an animation drops frames
-- [ ] Compare snapshots with the last build automatically
+- [x] Fail the build when an animation drops frames
+- [x] Compare snapshots with the last build automatically
 - [x] Measure processor use with the notch closed, and count the frames of a boop
-- [ ] Measure it while music plays
-- [ ] Contributing guide and issue templates
+- [x] Measure it while music plays
+- [x] Contributing guide and issue templates
