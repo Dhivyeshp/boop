@@ -16,7 +16,9 @@ enum Snapshots {
             ("closed-idle", .none), ("closed-music", .music), ("closed-charging", .charging(percent: 82)),
             ("closed-low-battery", .lowBattery(percent: 10)),
             ("closed-volume", .volume(level: 0.6, muted: false)), ("closed-brightness", .brightness(level: 0.4)),
-            ("closed-headphones", .headphones(name: "AirPods Pro")),
+            ("closed-headphones", .headphones(name: "AirPods Pro")), ("closed-charging-detail", .charging(percent: 82, detail: "96 W, 1 h 5 min")),
+            ("closed-title", .songTitle("Song Title")), ("closed-download", .download(name: "film.mp4", size: "34 MB")),
+            ("closed-notice", .notice(symbol: "mic.fill", text: "Microphone on")), ("closed-long", .notice(symbol: "hammer.fill", text: "The build is done and it took quite a while")),
         ]
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         for (name, activity) in closed {
@@ -46,8 +48,6 @@ enum Snapshots {
             model.isExpanded = true
             save(model, as: name, in: folder)
         }
-        save(.sample(activity: .event, event: event), as: "closed-event", in: folder)
-        save(.sample(activity: .timer, countdown: running), as: "closed-timer", in: folder)
         var watch = Stopwatch()
         watch.toggle(now: now.addingTimeInterval(-75))
         watch.lap(now: now.addingTimeInterval(-30))
@@ -73,6 +73,8 @@ enum Snapshots {
             model.isExpanded = true
             save(model, as: name, in: folder)
         }
+        save(.sample(activity: .event, event: event), as: "closed-event", in: folder)
+        save(.sample(activity: .timer, countdown: running), as: "closed-timer", in: folder)
         for mood in Mood.allCases {
             let open = NotchModel.sample(song: song)
             open.face.setSample(mood, gaze: mood == .awake ? CGPoint(x: 0.75, y: -0.5) : .zero)
@@ -281,8 +283,6 @@ enum Snapshots {
         }
     }
 
-    /// Shows the open notch on screen over a busy background until the process is stopped. Glass needs the
-    /// real screen to be judged, because the blur is made by the window server.
     /// The longest the main thread keeps a frame waiting while the notch opens, closes and turns pages.
     private static func measureStalls(_ model: NotchModel) {
         Task {
@@ -364,6 +364,8 @@ enum Snapshots {
         RunLoop.main.run()
     }
 
+    /// Shows the open notch on screen over a busy background until the process is stopped. Glass needs the
+    /// real screen to be judged, because the blur is made by the window server.
     static func demo(page: Page) {
         let now = Date()
         let song = NowPlaying(player: .music, scriptOutput: "playing\nSong Title\nSome Artist\nAlbum\n214\n83\ntrue\noff\ntrue", now: now)
@@ -425,6 +427,15 @@ enum Snapshots {
         for mood in Mood.allCases { render(.init(mood: mood), as: "3d-\(mood.rawValue)") }
         render(.init(gaze: CGPoint(x: 1, y: 0.4)), as: "3d-looking")
         render(.init(isTilted: true), as: "3d-tilted")
+    }
+
+    private static func savePortrait(_ coat: Coat, in folder: URL) {
+        let character = CharacterScene(coat: coat), renderer = SCNRenderer(device: nil)
+        renderer.scene = character.scene
+        renderer.pointOfView = character.camera
+        let image = renderer.snapshot(atTime: 0, with: CGSize(width: 480, height: 480), antialiasingMode: .multisampling4X)
+        let data = image.tiffRepresentation.flatMap(NSBitmapImageRep.init(data:))?.representation(using: .png, properties: [:])
+        try? data?.write(to: folder.appendingPathComponent("coat-\(coat.rawValue).png"))
     }
 
     private static func samplePicture() -> Data {
