@@ -283,14 +283,97 @@ enum Snapshots {
 
     /// Shows the open notch on screen over a busy background until the process is stopped. Glass needs the
     /// real screen to be judged, because the blur is made by the window server.
+    /// The longest the main thread keeps a frame waiting while the notch opens, closes and turns pages.
+    private static func measureStalls(_ model: NotchModel) {
+        Task {
+            var last = Date(), longest = 0.0
+            let ticker = Timer(timeInterval: 0.004, repeats: true) { _ in
+                let now = Date()
+                longest = max(longest, now.timeIntervalSince(last))
+                last = now
+            }
+            func pause(_ seconds: Double) async { try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000)) }
+            await pause(4) // the 3D Boop is built by then
+            RunLoop.main.add(ticker, forMode: .common)
+            func longestStall(_ change: () -> Void) async -> Int {
+                await pause(0.2)
+                (last, longest) = (Date(), 0)
+                change()
+                await pause(0.7)
+                return Int(longest * 1_000)
+            }
+            for round in 1...2 {
+                let close = await longestStall { model.isExpanded = false }
+                let open = await longestStall { model.isExpanded = true }
+                var turn = 0
+                for page in Page.allCases { turn = max(turn, await longestStall { model.page = page }) }
+                print("Longest stall, round \(round): opening \(open) ms, closing \(close) ms, turning pages \(turn) ms")
+            }
+            fflush(stdout)
+        }
+    }
+
+    /// Prints how much each picture differs from an earlier one of the same name.
+    static func compare(_ old: URL, with new: URL) {
+        func pixels(_ url: URL) -> (CGSize, [UInt8])? {
+            guard let image = NSImage(contentsOf: url)?.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return nil }
+            var bytes = [UInt8](repeating: 0, count: image.width * image.height * 4)
+            let isDrawn = bytes.withUnsafeMutableBytes { buffer -> Bool in
+                guard let context = CGContext(data: buffer.baseAddress, width: image.width, height: image.height, bitsPerComponent: 8, bytesPerRow: image.width * 4,
+                                              space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
+                context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+                return true
+            }
+            return isDrawn ? (CGSize(width: image.width, height: image.height), bytes) : nil
+        }
+        func names(in folder: URL) -> Set<String> {
+            // Photos of the screen and pictures taken mid-motion are never twice the same.
+            Set(((try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []).filter { $0.hasSuffix(".png") && !$0.hasPrefix("screen-") && !$0.hasPrefix("motion-") })
+        }
+        let before = names(in: old), after = names(in: new)
+        for name in after.subtracting(before).sorted() { print("- new: \(name)") }
+        for name in before.subtracting(after).sorted() { print("- gone: \(name)") }
+        for name in after.intersection(before).sorted() {
+            guard let a = pixels(old.appendingPathComponent(name)), let b = pixels(new.appendingPathComponent(name)) else { continue }
+            guard a.0 == b.0 else {
+                print("- resized: \(name)")
+                continue
+            }
+            let changed = stride(from: 0, to: a.1.count, by: 4).filter { i in (0..<4).contains { abs(Int(a.1[i + $0]) - Int(b.1[i + $0])) > 12 } }.count
+            let share = Double(changed) / Double(a.1.count / 4) * 100
+            if share > 0.05 { print("- changed: \(name), \(String(format: "%.1f", share))%") }
+        }
+    }
+
+    /// Fetches the latest release the way an update would, without putting it anywhere.
+    static func tryUpdate() {
+        Task {
+            guard let release = await Updater.latest() else {
+                print("Update test: no release found")
+                exit(1)
+            }
+            do {
+                let app = try await Updater.download(release)
+                print("Update test: \(release.version) arrived whole at \(app.lastPathComponent)")
+                exit(0)
+            } catch {
+                print("Update test: \(error)")
+                exit(1)
+            }
+        }
+        RunLoop.main.run()
+    }
+
     static func demo(page: Page) {
         let now = Date()
         let song = NowPlaying(player: .music, scriptOutput: "playing\nSong Title\nSome Artist\nAlbum\n214\n83\ntrue\noff\ntrue", now: now)
-        let model = NotchModel.sample(song: song, artwork: NSImage(data: samplePicture()))
-        model.face.setSample(.awake)
+        // Closed with music on, which is how the notch spends most of its day.
+        let isClosed = ProcessInfo.processInfo.environment["BOOP_CLOSED"] != nil
+        let model = NotchModel.sample(activity: isClosed ? .music : .none, song: song, artwork: NSImage(data: samplePicture()))
+        model.face.setSample(isClosed ? .grooving : .awake)
         model.clipboard.setSample([.text("Remember to bring the charger on Friday"), .text("https://example.com/page"), .image(samplePicture())])
         model.page = page
-        model.isExpanded = true
+        model.isExpanded = !isClosed
         if ProcessInfo.processInfo.environment["BOOP_FRAMES"] != nil { countFrames(model) }
         let screen = NSScreen.screens[0].frame
         let back = NSWindow(contentRect: screen, styleMask: .borderless, backing: .buffered, defer: false)
@@ -308,7 +391,8 @@ enum Snapshots {
         panel.orderFrontRegardless()
         print("Reduce Transparency: \(NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency)")
         fflush(stdout)
-        if page == .music { tryMusic() }
+        if page == .music, !isClosed { tryMusic() }
+        if ProcessInfo.processInfo.environment["BOOP_STALLS"] != nil { measureStalls(model) }
         if page == .chat { tryChat(model, in: panel) }
         if page == .notes { tryNotes(model, in: panel) }
         NSApplication.shared.run()

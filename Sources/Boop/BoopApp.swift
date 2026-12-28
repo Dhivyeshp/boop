@@ -12,6 +12,11 @@ struct BoopApp {
             Snapshots.write(to: URL(fileURLWithPath: CommandLine.arguments[flag + 1]))
             return
         }
+        if let flag = CommandLine.arguments.firstIndex(of: "--compare"), CommandLine.arguments.count > flag + 2 {
+            Snapshots.compare(URL(fileURLWithPath: CommandLine.arguments[flag + 1]), with: URL(fileURLWithPath: CommandLine.arguments[flag + 2]))
+            return
+        }
+        if CommandLine.arguments.contains("--try-update") { Snapshots.tryUpdate() }
         if let flag = CommandLine.arguments.firstIndex(of: "--demo"), CommandLine.arguments.count > flag + 1 {
             let app = NSApplication.shared
             app.setActivationPolicy(.accessory)
@@ -34,12 +39,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let settings = GlassWindow(title: "Boop Settings", size: GlassWindow.settingsSize)
     private let awakeItem = NSMenuItem(title: "Keep the Mac Awake", action: #selector(toggleAwake), keyEquivalent: "")
 
-    func applicationDidFinishLaunching(_ notification: Notification) {
-        controller = NotchController()
-
-        let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        item.button?.image = NSImage(systemSymbolName: "rectangle.topthird.inset.filled",
-                                     accessibilityDescription: "Boop")
     private let updateItem = NSMenuItem(title: "Check for Updates…", action: #selector(update), keyEquivalent: "")
 
     /// Links such as boop://show?text=Hello, from other apps and scripts.
@@ -47,6 +46,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         urls.compactMap(OutsideNotice.init).prefix(1).forEach { controller?.model.show($0) }
     }
 
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        controller = NotchController()
+
+        let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        item.button?.image = NSImage(systemSymbolName: "rectangle.topthird.inset.filled",
+                                     accessibilityDescription: "Boop")
         let menu = NSMenu()
         menu.delegate = self
         let settingsItem = NSMenuItem(title: "Settings…", action: #selector(showSettings), keyEquivalent: ",")
@@ -63,6 +68,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func applicationWillTerminate(_ notification: Notification) {
         controller?.model.notes.save()
+        controller?.model.clipboard.save()
     }
 
     @objc private func showWelcome() {
@@ -80,11 +86,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         awakeItem.state = controller?.model.keepAwake.isOn == true ? .on : .off
     }
 
-    @objc private func toggleAwake() {
-        guard let awake = controller?.model.keepAwake else { return }
-        awake.set(!awake.isOn)
-    }
-}
     @objc private func update() {
         guard let updater = controller?.model.updater else { return }
         Task {
@@ -111,3 +112,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
+    @objc private func toggleAwake() {
+        guard let awake = controller?.model.keepAwake else { return }
+        awake.set(!awake.isOn)
+    }
+}
