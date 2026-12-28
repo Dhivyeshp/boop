@@ -7,13 +7,16 @@ final class FaceModel: ObservableObject {
     @Published private(set) var mood = Mood.awake
     @Published private(set) var gaze = CGPoint.zero
     @Published private(set) var isBlinking = false
+    @Published private(set) var isWinking = false
     @Published private(set) var isHopping = false
     @Published private(set) var isTilted = false
     @Published var isPressed = false
     @Published private(set) var power = PowerBudget.pluggedIn
     @Published private(set) var boops = Settings.boops
     @Published var style = Settings.faceStyle { didSet { Settings.faceStyle = style } }
-    @Published var coat = Settings.coat { didSet { Settings.coat = coat } }
+    @Published var outfit = Settings.outfit { didSet { Settings.outfit = outfit } }
+    /// Of the flat face beside the camera.
+    @Published var color = Settings.faceColor { didSet { Settings.faceColor = color } }
 
     private var feelings = Feelings(now: Date())
     private var bedtime: Timer?
@@ -42,7 +45,7 @@ final class FaceModel: ObservableObject {
         bedtime = timer
         blinking = Task { [weak self] in
             while !Task.isCancelled {
-                try? await Task.sleep(nanoseconds: .random(in: 2_500_000_000...6_500_000_000))
+                try? await Task.sleep(nanoseconds: UInt64(.random(in: self?.power.fidgetPause ?? 2...4) * 1_000_000_000))
                 guard let self, !Task.isCancelled else { return }
                 guard self.mood == .awake || self.mood == .tired, self.power.idle > 0 else { continue }
                 await self.act(out: self.mood == .tired ? .blink : .pick(.random(in: 0..<1)))
@@ -66,6 +69,26 @@ final class FaceModel: ObservableObject {
             await hold(0.9)
             // The pointer may have moved meanwhile, and that matters more.
             if gaze == glance { gaze = before }
+        case .lookAround:
+            let before = gaze
+            for (index, x) in [-1.0, 1, 0].enumerated() {
+                let glance = CGPoint(x: x, y: index == 2 ? 0.75 : 0.25)
+                gaze = glance
+                await hold(0.55)
+                if gaze != glance { return } // the pointer moved, and that matters more
+            }
+            gaze = before
+        case .wink:
+            isWinking = true
+            await hold(0.32)
+            isWinking = false
+        case .bob:
+            for _ in 0..<3 {
+                isHopping = true
+                await hold(0.14)
+                isHopping = false
+                await hold(0.2)
+            }
         case .hop:
             isHopping = true
             await hold(0.16)
@@ -173,8 +196,25 @@ enum FaceStyle: String, CaseIterable, Storable {
 }
 
 extension Coat: Storable {}
+extension Outfit.Ears: Storable { var title: String { self == .none ? "None" : rawValue.capitalized } }
+extension Outfit.Extra: Storable { var title: String { self == .none ? "Nothing" : self == .partyHat ? "Party hat" : rawValue.capitalized } }
 
 extension Settings {
     @Stored("faceStyle") static var faceStyle = FaceStyle.classic
-    @Stored("coat") static var coat = Coat.pink
+    @Stored("faceColor") static var faceColor = Tint.white
+    @Stored("coat") private static var coat = Coat.pink
+    @Stored("fur") private static var fur = "" // empty for one of the coats
+    @Stored("eyes") private static var eyes = Outfit.usualEyes
+    @Stored("ears") private static var ears = Outfit.Ears.none
+    @Stored("extra") private static var extra = Outfit.Extra.none
+    @Stored("extraColor") private static var extraColor = Outfit.usualExtra
+
+    static var outfit: Outfit {
+        get { Outfit(coat: coat, fur: Tint(hex: fur), eyes: eyes, ears: ears, extra: extra, extraColor: extraColor) }
+        set {
+            coat = newValue.coat
+            fur = newValue.fur?.hex ?? ""
+            (eyes, ears, extra, extraColor) = (newValue.eyes, newValue.ears, newValue.extra, newValue.extraColor)
+        }
+    }
 }

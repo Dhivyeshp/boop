@@ -18,6 +18,8 @@ public enum PowerBudget: Equatable, Sendable {
     public var idle: Int { self == .pluggedIn ? 30 : self == .battery ? 24 : 0 }
     /// For the tiny dance beside the camera, which can go on for hours.
     public var small: Int { self == .pluggedIn ? 24 : self == .battery ? 12 : 0 }
+    /// Seconds between two little things Boop does on its own, such as a blink.
+    public var fidgetPause: ClosedRange<Double> { self == .pluggedIn ? 1.4...3.4 : 2.4...5 }
     /// Seconds between looks at the clipboard.
     public var clipboardInterval: Double { self == .pluggedIn ? 0.6 : self == .battery ? 1 : 2 }
 }

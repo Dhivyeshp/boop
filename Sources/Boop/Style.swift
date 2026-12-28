@@ -1,6 +1,16 @@
 import BoopCore
 import SwiftUI
 
+private struct AccentKey: EnvironmentKey { static let defaultValue = Color.orange }
+
+extension EnvironmentValues {
+    /// The color of timers, dates and ticks.
+    var accent: Color {
+        get { self[AccentKey.self] }
+        set { self[AccentKey.self] = newValue }
+    }
+}
+
 extension Color {
     init(_ tint: Tint) { self.init(red: tint.red, green: tint.green, blue: tint.blue) }
 }

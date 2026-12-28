@@ -30,6 +30,12 @@ public struct NotchGeometry: Equatable, Sendable {
     public let screen: CGRect
     public let notch: CGSize
     public let hasNotch: Bool
+    /// The idle face sits in the middle instead of beside the camera. Below it on a real notch, as nothing shows where the camera is.
+    public var centersFace = false
+    static let chin: CGFloat = 20
+
+    /// Whether the closed shape is the face alone, in the middle.
+    public func isFaceCentered(for activity: Activity) -> Bool { centersFace && activity == .face }
 
     /// - Parameters:
     ///   - leftWidth: width of the menu bar area left of the notch, nil without a notch
@@ -47,6 +53,7 @@ public struct NotchGeometry: Equatable, Sendable {
 
     /// Size of the closed shape. Without a notch there is nothing to hide, so it vanishes when idle.
     public func closedSize(for activity: Activity) -> CGSize {
+        if isFaceCentered(for: activity) { return CGSize(width: notch.width, height: notch.height + (hasNotch ? Self.chin : 0)) }
         let wing = activity.wingWidth
         if wing == 0 && !hasNotch { return CGSize(width: notch.width, height: 0) }
         return CGSize(width: notch.width + wing * 2, height: notch.height)
@@ -65,6 +72,11 @@ public struct NotchGeometry: Equatable, Sendable {
         var size = closedSize(for: activity)
         if size.height == 0 { size.height = 4 }
         return Self.contains(frame(for: size).insetBy(dx: -margin, dy: -margin), point)
+    }
+
+    /// Whether the pointer is on the face below the camera, where a window's tabs may be.
+    public func isOverChin(_ point: CGPoint, activity: Activity) -> Bool {
+        hasNotch && isFaceCentered(for: activity) && point.y < screen.maxY - notch.height && isOverClosed(point, activity: activity)
     }
 
     /// Whether the pointer is on the open notch, or close enough not to have left on purpose.

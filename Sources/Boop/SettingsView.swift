@@ -88,7 +88,7 @@ struct SettingsView: View {
             .ignoresSafeArea()
         }
         .foregroundStyle(.white)
-        .tint(.orange)
+        .tint(Color(Settings.accent.onBlack))
         .environment(\.colorScheme, .dark)
     }
 
@@ -173,6 +173,41 @@ private struct ChoiceRow<Value: Hashable>: View {
     }
 }
 
+/// A few good colors, and a way to any other.
+private struct ColorRow: View {
+    let title: String
+    var detail: String?
+    let choices: [String]
+    var names: [String] = []
+    let value: Tint
+    let set: (Tint) -> Void
+
+    var body: some View {
+        Row(title: title, detail: detail) {
+            HStack(spacing: 5) {
+                ForEach(Array(choices.enumerated()), id: \.offset) { index, hex in
+                    let isChosen = hex == value.hex, name = index < names.count ? names[index] : "\(title) \(hex)"
+                    if let tint = Tint(hex: hex) {
+                        Button { set(tint) } label: {
+                            Circle().fill(Color(tint)).frame(width: 18, height: 18)
+                                .overlay { Circle().strokeBorder(.white.opacity(0.25), lineWidth: 0.5) }
+                                .overlay { if isChosen { Circle().strokeBorder(.white, lineWidth: 2).padding(-4) } }
+                                .padding(4).contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain).help(name).accessibilityLabel(name)
+                        .accessibilityAddTraits(isChosen ? .isSelected : [])
+                    }
+                }
+                ColorPicker("Any color for \(title.lowercased())", selection: Binding(get: { Color(value) }, set: { color in
+                    guard let color = NSColor(color).usingColorSpace(.sRGB) else { return }
+                    set(Tint(red: color.redComponent, green: color.greenComponent, blue: color.blueComponent))
+                }), supportsOpacity: false)
+                .labelsHidden().help("Any color")
+            }
+        }
+    }
+}
+
 // MARK: Pages
 
 private struct GeneralSettings: View {
@@ -217,30 +252,65 @@ private struct LookSettings: View {
     var body: some View {
         Card(title: "The notch") {
             ChoiceRow(title: "Theme", options: Theme.allCases.map { ($0, $0.title) }, value: Settings.theme) { Settings.theme = $0; model.settingsChanged() }
+            if Settings.theme == .color {
+                ColorRow(title: "Color", detail: "Bright ones are darkened for the text.", choices: ["#5C339E", "#1D4ED8", "#0F766E", "#166534", "#9F1239", "#C2410C"], value: Settings.notchColor) {
+                    Settings.notchColor = $0; model.objectWillChange.send()
+                }
+            }
+            ColorRow(title: "Accent", detail: "Timers, dates and ticks.", choices: [Settings.usualAccent.hex, "#FF5C8A", "#C084FC", "#60A5FA", "#34D399", "#FFFFFF"], value: Settings.accent) {
+                Settings.accent = $0; model.objectWillChange.send()
+            }
+            if Settings.theme == .glass || Settings.theme == .album {
+                slider("Darkness of the glass", "\(Int((Settings.darkness * 100).rounded()))%", 0.7...1.8, Settings.darkness) { Settings.darkness = $0 }
+            }
+            slider("Round corners", "\(Int(Settings.corners.rounded()))", 8...40, Settings.corners) { Settings.corners = $0 }
             ChoiceRow(title: "Size", options: NotchGeometry.Size.allCases.map { ($0, $0.title) }, value: Settings.size) { Settings.size = $0; model.settingsChanged() }
             slider("Opens after", String(format: "%.2f s", Settings.hoverDelay), 0...1, Settings.hoverDelay) { Settings.hoverDelay = $0 }
             slider("Bounce", "\(Int((Settings.bounce * 100).rounded()))%", 0...0.5, Settings.bounce) { Settings.bounce = $0 }
         }
         Card(title: "Boop") {
-            SwitchRow(title: "Face beside the camera", detail: "Shows when nothing else is going on.", isOn: Settings.showsFace) { model.setShowsFace($0); model.settingsChanged() }
-            ChoiceRow(title: "Face", options: FaceStyle.allCases.map { ($0, $0.title) }, value: face.style) { face.style = $0 }
-            Row(title: "Fur") {
-                HStack(spacing: 8) {
-                    ForEach(Coat.allCases, id: \.self) { coat in
-                        let tone = coat.tone(SIMD3(1, 0.76, 0.83))
-                        Button { face.coat = coat } label: {
-                            Circle().fill(Color(red: tone.x, green: tone.y, blue: tone.z)).frame(width: 20, height: 20)
-                                .overlay { if coat == face.coat { Circle().strokeBorder(.white, lineWidth: 2).padding(-4) } }
-                                .padding(4).contentShape(Rectangle())
+            HStack(spacing: 18) {
+                CharacterView(face: face).frame(width: 150, height: 150)
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("This is your Boop").font(.system(size: 13, weight: .medium))
+                    HStack(spacing: 8) {
+                        Button("Surprise me") {
+                            var generator = SystemRandomNumberGenerator()
+                            face.outfit = .random(using: &generator)
                         }
-                        .buttonStyle(.plain)
-                        .help(coat.rawValue.capitalized)
-                        .accessibilityLabel(coat.rawValue.capitalized)
-                        .accessibilityAddTraits(coat == face.coat ? .isSelected : [])
+                        Button("Start over") { face.outfit = Outfit() }.disabled(face.outfit == Outfit())
                     }
+                    .controlSize(.small)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(.vertical, 8)
+            // The coats are kept as they are; any other color takes their place.
+            ColorRow(title: "Fur", choices: Coat.allCases.map { fur(Outfit(coat: $0)).hex }, names: Coat.allCases.map(\.rawValue.capitalized), value: fur(face.outfit)) { color in
+                if let coat = Coat.allCases.first(where: { fur(Outfit(coat: $0)).hex == color.hex }) {
+                    (face.outfit.coat, face.outfit.fur) = (coat, nil)
+                } else {
+                    face.outfit.fur = color
                 }
             }
+            ColorRow(title: "Eyes", choices: [Outfit.usualEyes.hex, "#3B82F6", "#8B5CF6", "#22A05A", "#B7791F", "#7A4A2B"], value: face.outfit.eyes) { face.outfit.eyes = $0 }
+            ChoiceRow(title: "Ears", options: Outfit.Ears.allCases.map { ($0, $0.title) }, value: face.outfit.ears) { face.outfit.ears = $0 }
+            ChoiceRow(title: "Wears", options: Outfit.Extra.allCases.map { ($0, $0.title) }, value: face.outfit.extra) { face.outfit.extra = $0 }
+            if face.outfit.extra != .none {
+                ColorRow(title: "\(face.outfit.extra.title) color", choices: [Outfit.usualExtra.hex, "#F5B921", "#3B82F6", "#8B5CF6", "#22A05A", "#2B2B33"], value: face.outfit.extraColor) { face.outfit.extraColor = $0 }
+            }
         }
+        Card(title: "The small face in the notch") {
+            SwitchRow(title: "Show it", detail: "When nothing else is going on.", isOn: Settings.showsFace) { model.setShowsFace($0); model.settingsChanged() }
+            ChoiceRow(title: "Place", detail: "Anything else, like music, still shows beside the camera.", options: [(true, "In the middle"), (false, "Beside the camera")], value: Settings.centersFace) { Settings.centersFace = $0; model.settingsChanged() }
+            ChoiceRow(title: "Face", options: FaceStyle.allCases.map { ($0, $0.title) }, value: face.style) { face.style = $0 }
+            ColorRow(title: "Color", detail: "White follows the song's cover.", choices: ["#FFFFFF", "#FF8FB1", "#C084FC", "#60A5FA", "#34D399", "#FACC15"], value: face.color) { face.color = $0 }
+        }
+    }
+
+    private func fur(_ outfit: Outfit) -> Tint {
+        let tone = outfit.tone(Outfit.base)
+        return outfit.fur ?? Tint(red: tone.x, green: tone.y, blue: tone.z)
     }
 
     private func slider(_ title: String, _ shown: String, _ range: ClosedRange<Double>, _ value: Double, _ set: @escaping (Double) -> Void) -> some View {

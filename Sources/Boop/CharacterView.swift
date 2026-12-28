@@ -9,7 +9,7 @@ struct CharacterView: View {
     @Environment(\.accessibilityReduceMotion) private var isStill
 
     var body: some View {
-        Stage(isVisible: isVisible, power: face.power, isStill: isStill, coat: face.coat,
+        Stage(isVisible: isVisible, power: face.power, isStill: isStill, outfit: face.outfit,
               pose: .init(mood: face.mood, gaze: isStill ? .zero : face.gaze, isBlinking: face.isBlinking,
                           isHopping: face.isHopping && !isStill, isTilted: face.isTilted && !isStill,
                           isPressed: face.isPressed && !isStill, boops: face.boops))
@@ -21,13 +21,14 @@ struct CharacterView: View {
         let isVisible: Bool
         let power: PowerBudget
         let isStill: Bool
-        let coat: Coat
+        let outfit: Outfit
         let pose: CharacterPose
 
         @MainActor final class Coordinator {
             var character: CharacterScene?
             var pose: CharacterPose?
-            var coat: Coat?
+            var outfit: Outfit?
+            var change: Task<Void, Never>?
             var warmUp: Task<Void, Never>?
             var isResting = false
             var isWanted = false
@@ -84,7 +85,22 @@ struct CharacterView: View {
 
         func updateNSView(_ view: PassiveView, context: Context) {
             let state = context.coordinator
-            if state.character != nil, state.coat != coat { state.character = nil } // a new coat means new fur
+            if state.character != nil, state.outfit != outfit { // means new fur
+                if isVisible {
+                    // The old one stays for a moment: while a color is being picked, there is a new one for every move.
+                    state.change?.cancel()
+                    state.change = Task { [weak view] in
+                        try? await Task.sleep(nanoseconds: 120_000_000)
+                        guard let view, !Task.isCancelled else { return }
+                        state.character = nil
+                        build(in: view, state)
+                        state.isResting = false
+                        state.pace(view)
+                    }
+                } else {
+                    state.character = nil
+                }
+            }
             // Built once Boop has started, and before anyone looks, so opening the page doesn't wait for it.
             if isVisible {
                 build(in: view, state)
@@ -108,10 +124,10 @@ struct CharacterView: View {
 
         @MainActor private func build(in view: PassiveView, _ state: Coordinator) {
             guard state.character == nil else { return }
-            let character = CharacterScene(coat: coat)
+            let character = CharacterScene(outfit)
             character.show(pose)
             state.character = character
-            state.coat = coat
+            state.outfit = outfit
             state.pose = pose
             view.scene = character.scene
             view.pointOfView = character.camera
@@ -128,6 +144,7 @@ struct CharacterView: View {
 
         static func dismantleNSView(_ view: PassiveView, coordinator: Coordinator) {
             coordinator.warmUp?.cancel()
+            coordinator.change?.cancel()
             view.delegate = nil
         }
     }

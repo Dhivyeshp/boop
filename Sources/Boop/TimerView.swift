@@ -55,6 +55,7 @@ private func timeButton(_ symbol: String, _ label: String, _ action: @escaping (
 }
 
 private struct CountdownRing: View {
+    @Environment(\.accent) private var accent
     let countdown: Countdown
     var size: CGFloat = 56
 
@@ -63,7 +64,7 @@ private struct CountdownRing: View {
             ZStack {
                 Circle().stroke(.white.opacity(0.12), lineWidth: size / 10)
                 Circle().trim(from: 0, to: countdown.fraction(at: timeline.date))
-                    .stroke(.orange, style: StrokeStyle(lineWidth: size / 10, lineCap: .round))
+                    .stroke(accent, style: StrokeStyle(lineWidth: size / 10, lineCap: .round))
                     .rotationEffect(.degrees(-90))
             }
         }
@@ -75,6 +76,7 @@ private struct CountdownRing: View {
 // MARK: Timers
 
 private struct TimersView: View {
+    @Environment(\.accent) private var accent
     @ObservedObject var time: TimeModel
     @State private var isAdding = false
 
@@ -151,7 +153,7 @@ private struct TimersView: View {
             .buttonStyle(RoundButtonStyle(size: 24))
         }
         .frame(maxWidth: .infinity).frame(height: 76)
-        .background(GlassPane(shape: RoundedRectangle(cornerRadius: 14, style: .continuous), tint: .orange, strength: 0.9))
+        .background(GlassPane(shape: RoundedRectangle(cornerRadius: 14, style: .continuous), tint: accent, strength: 0.9))
     }
 }
 
@@ -159,6 +161,7 @@ private struct PresetStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View { Preset(configuration: configuration) }
 
     private struct Preset: View {
+        @Environment(\.accent) private var accent
         let configuration: Configuration
         @State private var isHovered = false
 
@@ -167,7 +170,7 @@ private struct PresetStyle: ButtonStyle {
                 .frame(maxWidth: .infinity)
                 .frame(height: 48)
                 .background(GlassPane(shape: RoundedRectangle(cornerRadius: 13, style: .continuous),
-                                      tint: .orange, strength: isHovered ? 2 : 1.2))
+                                      tint: accent, strength: isHovered ? 2 : 1.2))
                 .contentShape(Rectangle())
                 .scaleEffect(configuration.isPressed ? 0.94 : 1)
                 .animation(.spring(response: 0.25, dampingFraction: 0.65), value: configuration.isPressed)
@@ -180,6 +183,7 @@ private struct PresetStyle: ButtonStyle {
 // MARK: Focus
 
 private struct FocusView: View {
+    @Environment(\.accent) private var accent
     @ObservedObject var time: TimeModel
 
     var body: some View {
@@ -192,7 +196,7 @@ private struct FocusView: View {
                     Text(session.title).font(.system(size: 11, weight: .medium)).foregroundStyle(.secondary)
                     HStack(spacing: 4) {
                         ForEach(1...session.plan.rounds, id: \.self) { round in
-                            Circle().fill(round < session.round || (round == session.round && session.phase != .work) ? Color.orange : .white.opacity(0.2))
+                            Circle().fill(round < session.round || (round == session.round && session.phase != .work) ? accent : .white.opacity(0.2))
                                 .frame(width: 6, height: 6)
                         }
                     }

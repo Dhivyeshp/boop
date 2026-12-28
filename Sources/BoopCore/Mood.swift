@@ -77,15 +77,18 @@ public struct Feelings: Sendable {
 
 /// Little things Boop does when nothing is going on.
 public enum Fidget: CaseIterable, Sendable {
-    case blink, blinkTwice, glanceLeft, glanceRight, hop, tilt
+    case blink, blinkTwice, wink, glanceLeft, glanceRight, lookAround, bob, hop, tilt
 
-    /// Mostly blinks, so the rest stays a surprise. `roll` is from 0 up to 1.
+    /// Blinks most of all, and something else about every other time. `roll` is from 0 up to 1.
     public static func pick(_ roll: Double) -> Fidget {
         switch roll {
-        case ..<0.5: return .blink
-        case ..<0.62: return .blinkTwice
-        case ..<0.74: return .glanceLeft
-        case ..<0.86: return .glanceRight
+        case ..<0.34: return .blink
+        case ..<0.48: return .blinkTwice
+        case ..<0.53: return .wink
+        case ..<0.61: return .glanceLeft
+        case ..<0.69: return .glanceRight
+        case ..<0.79: return .lookAround
+        case ..<0.87: return .bob
         case ..<0.93: return .hop
         default: return .tilt
         }

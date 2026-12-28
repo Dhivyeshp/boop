@@ -17,8 +17,8 @@ final class CharacterScene {
     private var openMouth = SCNNode()
     private(set) var puppet: Puppet!
 
-    init(coat: Coat = .pink) {
-        Paint.coat = coat
+    init(_ outfit: Outfit = Outfit()) {
+        Paint.outfit = outfit
         scene.background.contents = NSColor.clear
         addLights()
         let camera = SCNNode()
@@ -68,11 +68,11 @@ final class CharacterScene {
         static func center(_ side: Double) -> SCNVector3 { Shape.point(turn: side * place.turn, y: place.y, out: -0.2) }
     }
 
-    /// The colors, painted for pink fur and turned to the coat Boop wears.
+    /// The colors, painted for pink fur and turned to the fur Boop wears.
     @MainActor private enum Paint {
-        static var coat = Coat.pink
+        static var outfit = Outfit()
         private static func color(_ red: Double, _ green: Double, _ blue: Double) -> NSColor {
-            let tone = coat.tone(SIMD3(red, green, blue))
+            let tone = outfit.tone(SIMD3(red, green, blue))
             return NSColor(srgbRed: tone.x, green: tone.y, blue: tone.z, alpha: 1)
         }
         static var skin: NSColor { color(0.97, 0.68, 0.77) }
@@ -81,10 +81,12 @@ final class CharacterScene {
         static var lid: NSColor { color(0.97, 0.68, 0.75) }
         static let ink = NSColor(srgbRed: 0.33, green: 0.12, blue: 0.19, alpha: 1)
         // Fur, as red, green and blue.
-        static var pink: SIMD3<Double> { coat.tone(SIMD3(1, 0.76, 0.83)) }
-        static var mauve: SIMD3<Double> { coat.tone(SIMD3(0.95, 0.7, 0.86)) }
+        static var pink: SIMD3<Double> { outfit.tone(SIMD3(1, 0.76, 0.83)) }
+        static var mauve: SIMD3<Double> { outfit.tone(SIMD3(0.95, 0.7, 0.86)) }
         static let blush = SIMD3(1, 0.5, 0.57)
-        static var brow: SIMD3<Double> { coat.tone(SIMD3(0.8, 0.42, 0.53)) }
+        static var iris: SIMD3<Double> { SIMD3(outfit.eyes.red, outfit.eyes.green, outfit.eyes.blue) }
+        static var extra: NSColor { NSColor(srgbRed: outfit.extraColor.red, green: outfit.extraColor.green, blue: outfit.extraColor.blue, alpha: 1) }
+        static var brow: SIMD3<Double> { outfit.tone(SIMD3(0.8, 0.42, 0.53)) }
     }
 
     private func build() {
@@ -128,6 +130,8 @@ final class CharacterScene {
         buildFace()
         buildTuft()
         for side in [-1.0, 1.0] { buildLimbs(side) }
+        for side in [-1.0, 1.0] { buildEar(side) }
+        buildExtra()
     }
 
     private func buildFace() {
@@ -155,10 +159,11 @@ final class CharacterScene {
             }
             let eye = Eye(happy: arcs[0], sleepy: arcs[1])
             // Dark at the rim, bright below, where the light falls through.
+            let iris = Paint.iris
             eye.look.addChildNode(Self.cap(r * 1.004, angle: 0.98) { ring, turn in
                 let glow = max(0, -sin(turn)) * 0.5 + 0.35, fibers = 0.1 * sin(turn * 41) * sin(turn * 17)
                 let shade = ring > 0.9 ? 0.25 : min(glow + fibers + 0.25 * ring, 1)
-                return SIMD3(0.05, 0.78, 0.76) * shade
+                return iris * shade
             })
             eye.look.addChildNode(Self.cap(r * 1.012, angle: 0.64) { _, _ in SIMD3(repeating: 0.012) })
             socket.addChildNode(eye.look)
@@ -233,6 +238,109 @@ final class CharacterScene {
         foot.addChildNode(Self.ball(0.1, pale, at: (0, -0.05, 0.2), scale: (1.1, 0.9, 0.4)))
         for x in [-0.1, 0.0, 0.1] { foot.addChildNode(Self.ball(0.036, pad, at: (x, 0.1 - abs(x) * 0.35, 0.215), scale: (1, 1, 0.5))) }
         body.addChildNode(foot)
+    }
+
+    private func buildEar(_ side: Double) {
+        let ear = SCNNode(), inside = Self.matte(Paint.pale, roughness: 0.7)
+        switch Paint.outfit.ears {
+        case .none: return
+        case .bear:
+            ear.position = SCNVector3(side * 0.8, 1.0, 0)
+            ear.eulerAngles = SCNVector3(-0.1, side * 0.2, -side * 0.5)
+            ear.addChildNode(Self.furBall(1_800, radius: 0.29, stretch: SIMD3(1, 1, 0.6), length: 0.08, color: Paint.pink))
+            ear.addChildNode(Self.ball(0.19, inside, at: (0, 0.03, 0.16), scale: (1, 1, 0.5)))
+        case .cat:
+            ear.position = SCNVector3(side * 0.68, 0.82, 0.08)
+            ear.eulerAngles = SCNVector3(-0.05, side * 0.25, -side * 0.42)
+            ear.addChildNode(Self.furCone(2_600, radius: 0.32, height: 0.68, length: 0.08, color: Paint.pink))
+            let lining = SCNNode(geometry: SCNCone(topRadius: 0.01, bottomRadius: 0.19, height: 0.46))
+            lining.geometry?.materials = [inside]
+            lining.position = SCNVector3(0, 0.29, 0.17)
+            lining.scale = SCNVector3(1, 1, 0.55)
+            lining.eulerAngles.x = -0.18
+            ear.addChildNode(lining)
+        case .bunny:
+            ear.position = SCNVector3(side * 0.34, 1.2, -0.02)
+            ear.eulerAngles = SCNVector3(-0.08, side * 0.15, -side * 0.2)
+            ear.addChildNode(Self.furBall(2_400, radius: 0.16, stretch: SIMD3(1, 2.7, 0.65), length: 0.07, color: Paint.pink))
+            ear.addChildNode(Self.ball(0.11, inside, at: (0, 0.04, 0.125), scale: (0.85, 3, 0.45)))
+        }
+        blob.addChildNode(ear)
+    }
+
+    /// Something to wear.
+    private func buildExtra() {
+        let cloth = Self.matte(Paint.extra, roughness: 0.5), item = SCNNode()
+        func add(_ geometry: SCNGeometry, _ material: SCNMaterial, at place: SCNVector3, turn: SCNVector3 = SCNVector3(0, 0, 0)) {
+            geometry.materials = [material]
+            let node = SCNNode(geometry: geometry)
+            node.position = place
+            node.eulerAngles = turn
+            item.addChildNode(node)
+        }
+        switch Paint.outfit.extra {
+        case .none: return
+        case .bow:
+            for side in [-1.0, 1.0] {
+                let loop = SCNCone(topRadius: 0.05, bottomRadius: 0.19, height: 0.32)
+                loop.radialSegmentCount = 40
+                add(loop, cloth, at: SCNVector3(side * 0.17, 0, 0), turn: SCNVector3(0, 0, side * .pi / 2))
+                item.childNodes.last?.scale = SCNVector3(1, 1, 0.6)
+                item.addChildNode(Self.ball(0.19, cloth, at: (side * 0.33, 0, 0), scale: (0.3, 1, 0.6)))
+            }
+            item.addChildNode(Self.ball(0.085, cloth, at: (0, 0, 0.03), scale: (1, 1.15, 1)))
+            item.position = SCNVector3(0.5, 1.04, 0.52)
+            item.eulerAngles = SCNVector3(-0.35, 0.35, -0.42)
+        case .partyHat:
+            tuft.isHidden = true
+            let cone = SCNCone(topRadius: 0.015, bottomRadius: 0.32, height: 0.62)
+            cone.radialSegmentCount = 60
+            add(cone, cloth, at: SCNVector3(0, 0.31, 0))
+            for (up, turn) in [(0.12, 0.5), (0.14, -0.75), (0.28, -0.1), (0.32, 0.95), (0.42, 0.35)] {
+                let across = 0.32 * (1 - up / 0.62) + 0.004
+                item.addChildNode(Self.ball(0.038, Self.matte(.white), at: (sin(turn) * across, up, cos(turn) * across)))
+            }
+            item.addChildNode(Self.furBall(500, radius: 0.075, stretch: SIMD3(1, 1, 1), length: 0.05, color: SIMD3(1, 0.97, 0.94)))
+            item.childNodes.last?.position.y = 0.63
+            item.position = SCNVector3(-0.1, 1.08, 0.1)
+            item.scale = SCNVector3(1.15, 1, 1.15)
+            item.eulerAngles = SCNVector3(0.06, 0, 0.12)
+        case .crown:
+            tuft.isHidden = true
+            let metal = Self.matte(Paint.extra, roughness: 0.28), ring = SCNTube(innerRadius: 0.35, outerRadius: 0.39, height: 0.17)
+            metal.metalness.contents = 0.35
+            ring.radialSegmentCount = 72
+            add(ring, metal, at: SCNVector3(0, 0.08, 0))
+            for point in 0..<8 {
+                let turn = Double(point) / 8 * 2 * .pi, x = sin(turn) * 0.37, z = cos(turn) * 0.37
+                let spike = SCNCone(topRadius: 0.012, bottomRadius: 0.115, height: 0.2)
+                add(spike, metal, at: SCNVector3(x, 0.25, z), turn: SCNVector3(0, turn, 0))
+                item.childNodes.last?.scale = SCNVector3(1, 1, 0.22)
+                item.addChildNode(Self.ball(0.036, metal, at: (x, 0.37, z)))
+            }
+            item.position = SCNVector3(0, 1.12, 0.1)
+            item.eulerAngles.x = 0.12
+            item.scale = SCNVector3(1.2, 1.15, 1.2)
+        case .glasses:
+            for side in [-1.0, 1.0] {
+                let frame = SCNTorus(ringRadius: 0.36, pipeRadius: 0.03)
+                frame.ringSegmentCount = 72
+                let center = Eye.center(side)
+                add(frame, cloth, at: SCNVector3(center.x * 1.04, center.y + 0.06, center.z + 0.33), turn: SCNVector3(.pi / 2 - 0.06, side * 0.16, 0))
+            }
+            let z = Double(Eye.center(1).z) + 0.37
+            item.addChildNode(Self.line(0.03, cloth) { t in SCNVector3(0.075 * t, 0.23 + 0.02 * (1 - t * t), z) })
+            // Turns with the face, so it stays on the eyes.
+            face.addChildNode(item)
+            return
+        case .headphones:
+            item.addChildNode(Self.line(0.06, cloth) { t in SCNVector3(1.36 * sin(t * 1.5), 1.32 * cos(t * 1.5), 0) })
+            for side in [-1.0, 1.0] {
+                item.addChildNode(Self.ball(0.4, cloth, at: (side * 1.38, 0.08, 0.05), scale: (0.4, 1, 1)))
+                item.addChildNode(Self.ball(0.38, Self.matte(NSColor(white: 0.16, alpha: 1), roughness: 0.8), at: (side * 1.27, 0.08, 0.05), scale: (0.4, 1, 1)))
+            }
+        }
+        blob.addChildNode(item)
     }
 
     private func addLights() {
@@ -473,6 +581,25 @@ final class CharacterScene {
             return Hair(place: SCNVector3(place.x, place.y, place.z), normal: SCNVector3(normal.x, normal.y, normal.z), share: 1,
                         comb: SIMD3(0, 0.2, 0), color: color)
         })
+        return holder
+    }
+
+    /// A pointed, furry ear, a little flat, standing on its base.
+    private static func furCone(_ count: Int, radius: Double, height: Double, length: Double, color: SIMD3<Double>) -> SCNNode {
+        let holder = SCNNode(), cone = SCNCone(topRadius: 0.01, bottomRadius: radius, height: height)
+        cone.materials = [matte(NSColor(srgbRed: color.x * 0.7, green: color.y * 0.7, blue: color.z * 0.7, alpha: 1), roughness: 0.9)]
+        let inside = SCNNode(geometry: cone)
+        inside.position.y = height / 2
+        holder.addChildNode(inside)
+        let slant = (height * height + radius * radius).squareRoot()
+        holder.addChildNode(fur(count, length: length) { up, turn in
+            // Fewer toward the tip, where there is less to cover.
+            let share = 1 - ((1 - up) / 2).squareRoot(), across = radius * (1 - share)
+            return Hair(place: SCNVector3(sin(turn) * across, height * share, cos(turn) * across),
+                        normal: SCNVector3(sin(turn) * height / slant, radius / slant, cos(turn) * height / slant), share: 1 - share * 0.4,
+                        comb: SIMD3(0, 0.6, 0), color: color)
+        })
+        holder.scale.z = 0.55
         return holder
     }
 

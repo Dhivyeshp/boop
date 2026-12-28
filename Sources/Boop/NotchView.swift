@@ -60,9 +60,10 @@ struct NotchView: View {
     var body: some View {
         let expanded = model.openSize
         let shape = NotchShape(size: model.isExpanded ? expanded : model.geometry.closedSize(for: model.activity),
-                               flare: model.isExpanded ? 12 : 5, radius: model.isExpanded ? 26 : 10)
+                               flare: model.isExpanded ? 12 : 5, radius: model.isExpanded ? Settings.corners : 10)
         ZStack(alignment: .top) {
-            Backdrop(shape: shape, music: model.music, size: expanded, isVisible: model.isExpanded, theme: Settings.theme)
+            Backdrop(shape: shape, music: model.music, size: expanded, isVisible: model.isExpanded,
+                     theme: Settings.theme, color: Color(Settings.notchColor.behindText), darkness: Settings.darkness)
             // Always there, only hidden: building it at the moment of opening held up the first frames.
             ExpandedView(model: model, music: model.music, clipboard: model.clipboard)
                 .frame(width: expanded.width, height: expanded.height)
@@ -73,7 +74,7 @@ struct NotchView: View {
                 .allowsHitTesting(model.isExpanded)
                 .accessibilityHidden(!model.isExpanded)
             if !model.isExpanded {
-                ClosedView(activity: model.activity, notch: model.geometry.notch, countdown: model.countdown, event: model.event, music: model.music, face: model.face, showsFace: model.showsFace)
+                ClosedView(activity: model.activity, notch: model.geometry.notch, hasCamera: model.geometry.hasNotch, isFaceCentered: model.geometry.isFaceCentered(for: model.activity), countdown: model.countdown, event: model.event, music: model.music, face: model.face, showsFace: model.showsFace)
                     .compositingGroup()
                     .transition(Motion.closed)
             }
@@ -82,6 +83,7 @@ struct NotchView: View {
         .clipShape(shape)
         .ignoresSafeArea()
         .environment(\.colorScheme, .dark)
+        .environment(\.accent, Color(Settings.accent.onBlack))
         .symbolRenderingMode(.monochrome) // icons take exactly the color they are given
         .animation(isStill ? Motion.still : model.isExpanded ? Motion.open(bounce: Settings.bounce) : Motion.close, value: model.isExpanded)
         .animation(isStill ? Motion.still : Motion.activity, value: model.activity)
@@ -99,32 +101,40 @@ private struct Backdrop: View {
     let size: CGSize
     let isVisible: Bool
     let theme: Theme
+    let color: Color
+    let darkness: Double
     @Environment(\.accessibilityReduceTransparency) private var isReduced
     @Environment(\.colorSchemeContrast) private var contrast
 
+    /// A color of one's own hides what is behind it as well as black does.
+    private var isColored: Bool { theme == .color && contrast != .increased }
     private var isOpaque: Bool { isReduced || theme == .black || contrast == .increased }
     /// An outline that is seen at a glance, for those who asked for more contrast.
     private var edge: Double { contrast == .increased ? 1 : 0.5 }
 
     private var tint: Color {
         if theme == .album { return music.tint.opacity(music.artwork == nil ? 0.08 : 0.42) }
-        if theme == .black { return .clear }
+        if theme == .black || theme == .color { return .clear }
         return music.artwork == nil ? .white.opacity(0.07) : music.tint.opacity(0.2)
     }
 
     var body: some View {
         ZStack(alignment: .top) {
-            if !isOpaque {
+            if isColored {
+                // Black beside the camera, so the notch still grows out of it.
+                LinearGradient(stops: [.init(color: .black, location: 0.1), .init(color: color, location: 0.62)], startPoint: .top, endPoint: .bottom)
+                    .frame(width: size.width + 32, height: size.height)
+            } else if !isOpaque {
                 BehindWindowBlur().frame(width: size.width, height: size.height)
-                LinearGradient(stops: [.init(color: .black, location: 0.16), .init(color: .black.opacity(0.56), location: 0.5),
-                                       .init(color: .black.opacity(0.34), location: 1)],
+                LinearGradient(stops: [.init(color: .black, location: 0.16), .init(color: .black.opacity(min(0.56 * darkness, 1)), location: 0.5),
+                                       .init(color: .black.opacity(min(0.34 * darkness, 1)), location: 1)],
                                startPoint: .top, endPoint: .bottom)
                     .frame(width: size.width + 32, height: size.height)
             }
             // Clears as the notch opens and is back before it has closed. The outline comes from the clip
             // around everything, so this fade can keep its own time without the edges drifting apart.
             Color.black
-                .opacity(isVisible && !isOpaque ? 0 : 1)
+                .opacity(isVisible && (!isOpaque || isColored) ? 0 : 1)
                 .animation(.easeOut(duration: isVisible ? 0.35 : 0.14), value: isVisible)
             Group {
                 RadialGradient(colors: [tint, .clear],
@@ -148,6 +158,8 @@ private struct Backdrop: View {
 private struct ClosedView: View {
     let activity: Activity
     let notch: CGSize
+    let hasCamera: Bool
+    let isFaceCentered: Bool
     let countdown: Countdown?
     let event: UpcomingEvent?
     @ObservedObject var music: MusicMonitor
@@ -155,6 +167,18 @@ private struct ClosedView: View {
     let showsFace: Bool
 
     var body: some View {
+        if isFaceCentered { middle.transition(Self.pop) } else { sides }
+    }
+
+    /// The face alone, below the camera if there is one.
+    private var middle: some View {
+        FaceView(face: face, size: 16)
+            .overlay(alignment: .trailing) { if face.mood == .asleep { SnoreView(power: face.power).offset(x: 18, y: -3) } }
+            .frame(width: notch.width, height: 28)
+            .padding(.top, hasCamera ? notch.height - 6 : 0)
+    }
+
+    private var sides: some View {
         HStack(spacing: 0) {
             // In a stack, a side keeps its width even with nothing in it.
             ZStack { leading.id(kind).transition(Self.pop) }.frame(width: activity.wingWidth)
@@ -214,7 +238,7 @@ private struct ClosedView: View {
         case .face: if face.mood == .asleep { SnoreView(power: face.power) }
         case .music:
             // Boop dances in place of the bars.
-            if showsFace { FaceView(face: face, size: 18, color: music.tint) } else { EqualizerView(tint: music.tint, power: face.power) }
+            if showsFace { FaceView(face: face, size: 18, tint: music.tint) } else { EqualizerView(tint: music.tint, power: face.power) }
         case let .charging(percent, detail):
             HStack(spacing: 7) {
                 BatteryGauge(percent: percent, color: .green)
@@ -258,6 +282,7 @@ private struct ClosedView: View {
 
 /// Empties as the time runs out. A step a second can't be told from a glide at this size, and costs next to nothing.
 private struct TimerRing: View {
+    @Environment(\.accent) private var accent
     let countdown: Countdown
 
     var body: some View {
@@ -267,7 +292,7 @@ private struct TimerRing: View {
             ZStack {
                 Circle().stroke(.white.opacity(0.22), lineWidth: 2.5)
                 Circle().trim(from: 0, to: countdown.fraction(at: timeline.date))
-                    .stroke(isClosing ? Color.orange : .white, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                    .stroke(isClosing ? accent : .white, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
                     .rotationEffect(.degrees(-90))
                 if countdown.isPaused { Image(systemName: "pause.fill").font(.system(size: 6)) }
             }

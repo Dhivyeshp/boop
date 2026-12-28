@@ -41,10 +41,17 @@ struct Stored<Value: Storable> {
     }
 }
 
+extension Tint: Storable {
+    init?(stored: Any) { self.init(hex: stored as? String ?? "") }
+    var stored: Any { hex }
+
+    static let white = Tint(red: 1, green: 1, blue: 1)
+}
+
 /// How the open notch looks.
 enum Theme: String, CaseIterable, Storable {
-    case glass, black, album
-    var title: String { self == .glass ? "Glass" : self == .black ? "Black" : "Album colors" }
+    case glass, black, album, color
+    var title: String { self == .glass ? "Glass" : self == .black ? "Black" : self == .album ? "Album colors" : "My color" }
 }
 
 /// Which screen Boop lives on.
@@ -67,6 +74,12 @@ enum Settings {
     @Stored("hiddenPages") static var hiddenPages: [String] = []
     @Stored("size") static var size = NotchGeometry.Size.regular
     @Stored("theme") static var theme = Theme.glass
+    @Stored("notchColor") static var notchColor = Tint(red: 0.36, green: 0.2, blue: 0.62)
+    @Stored("accent") static var accent = usualAccent
+    static let usualAccent = Tint(red: 1, green: 0.62, blue: 0.04)
+    /// Of the glass: 1 is as designed, more hides what is behind it.
+    @Stored("darkness") static var darkness = 1.0
+    @Stored("corners") static var corners = 26.0
     @Stored("hoverDelay") static var hoverDelay = 0.08
     @Stored("bounce") static var bounce = 0.2
     @Stored("isMinimal") static var isMinimal = false
@@ -76,6 +89,7 @@ enum Settings {
     @Stored("showsLyrics") static var showsLyrics = false
     @Stored("swipesSongs") static var swipesSongs = false
     @Stored("boops") static var boops = 0
+    @Stored("centersFace") static var centersFace = true
     @Stored("hidesFace") private static var hidesFace = false
     static var showsFace: Bool {
         get { !hidesFace }

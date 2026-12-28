@@ -119,6 +119,14 @@ enum Snapshots {
             save(model, as: "theme-\(theme.rawValue)", in: folder)
         }
         Settings.theme = .glass
+        for (name, page) in [("custom-timer", Page.timer), ("custom-music", .music)] {
+            (Settings.theme, Settings.notchColor, Settings.accent, Settings.corners) = (.color, Tint(hex: "#1D4ED8")!, Tint(hex: "#FACC15")!, 40)
+            let model = NotchModel.sample(song: song, artwork: cover)
+            model.page = page
+            model.isExpanded = true
+            save(model, as: name, in: folder)
+        }
+        (Settings.theme, Settings.accent, Settings.corners) = (.glass, Settings.usualAccent, 26)
         for size in NotchGeometry.Size.allCases {
             Settings.size = size
             let model = NotchModel.sample(song: song, event: event, artwork: cover)
@@ -130,6 +138,12 @@ enum Snapshots {
             let model = NotchModel.sample(activity: .face)
             model.face.setSample(.awake, style: style)
             save(model, as: "face-\(style.rawValue)", in: folder)
+        }
+        for mood in [Mood.awake, .asleep, .happy] {
+            let model = NotchModel.sample(activity: .face)
+            model.geometry.centersFace = true
+            model.face.setSample(mood)
+            save(model, as: "middle-\(mood.rawValue)", in: folder)
         }
         let singing = NotchModel.sample()
         singing.music.setSample(song, artwork: cover, lyrics: Lyrics("[00:10.00] Words that are being sung right now"))
@@ -157,7 +171,12 @@ enum Snapshots {
         searching.page = .clips
         searching.isExpanded = true
         save(searching, as: "clips-search", in: folder)
-        for coat in Coat.allCases where coat != .pink { savePortrait(coat, in: folder) }
+        for coat in Coat.allCases where coat != .pink { savePortrait(Outfit(coat: coat), as: "coat-\(coat.rawValue)", in: folder) }
+        for ears in Outfit.Ears.allCases where ears != .none { savePortrait(Outfit(ears: ears), as: "ears-\(ears.rawValue)", in: folder) }
+        for extra in Outfit.Extra.allCases where extra != .none { savePortrait(Outfit(extra: extra), as: "wears-\(extra.rawValue)", in: folder) }
+        savePortrait(Outfit(fur: Tint(hex: "#FFFFFF"), eyes: Tint(hex: "#3B82F6")!, ears: .bunny, extra: .glasses), as: "outfit-white", in: folder)
+        savePortrait(Outfit(fur: Tint(hex: "#26262B"), eyes: Tint(hex: "#D9A514")!, ears: .cat, extra: .bow), as: "outfit-black", in: folder)
+        savePortrait(Outfit(coat: .sky, ears: .bear, extra: .crown, extraColor: Tint(hex: "#F5B921")!), as: "outfit-crown", in: folder)
         savePortraits(in: folder)
         let dropping = NotchModel.sample(song: song, artwork: cover)
         dropping.page = .clips
@@ -219,7 +238,7 @@ enum Snapshots {
             model.notes.add()
             await pause(0.4)
             for letter in "Second" { press(String(letter), in: panel) }
-            await pause(1.2) // saved by itself
+            for _ in 0..<40 where saved().first != "Second" { await pause(0.2) } // saved by itself, on a slow Mac a little later
             print("Notes typed: \(saved())")
             model.notes.removeCurrent()
             model.notes.save()
@@ -521,13 +540,13 @@ enum Snapshots {
         render(.init(isTilted: true), as: "3d-tilted")
     }
 
-    private static func savePortrait(_ coat: Coat, in folder: URL) {
-        let character = CharacterScene(coat: coat), renderer = SCNRenderer(device: nil)
+    private static func savePortrait(_ outfit: Outfit, as name: String, in folder: URL) {
+        let character = CharacterScene(outfit), renderer = SCNRenderer(device: nil)
         renderer.scene = character.scene
         renderer.pointOfView = character.camera
         let image = renderer.snapshot(atTime: 0, with: CGSize(width: 480, height: 480), antialiasingMode: .multisampling4X)
         let data = image.tiffRepresentation.flatMap(NSBitmapImageRep.init(data:))?.representation(using: .png, properties: [:])
-        try? data?.write(to: folder.appendingPathComponent("coat-\(coat.rawValue).png"))
+        try? data?.write(to: folder.appendingPathComponent(name + ".png"))
     }
 
     private static func samplePicture() -> Data {

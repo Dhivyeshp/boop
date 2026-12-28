@@ -166,7 +166,9 @@ final class NotchController {
     }
 
     private func place() {
-        model.geometry = Self.currentGeometry()
+        var geometry = Self.currentGeometry()
+        geometry.centersFace = Settings.centersFace
+        model.geometry = geometry
         panel.setFrame(model.geometry.frame(for: NotchGeometry.windowSize), display: true)
     }
 
@@ -211,7 +213,9 @@ final class NotchController {
         guard pendingOpen == nil else { return }
         // A short wait, so passing over the notch doesn't open it.
         pendingOpen = Task { [weak self] in
-            try? await Task.sleep(nanoseconds: UInt64(Self.hoverDelay * 1_000_000_000))
+            // Longer on the face below the camera, since a window's tabs may be right there.
+            let isOnFace = self.map { $0.model.geometry.isOverChin(NSEvent.mouseLocation, activity: $0.model.activity) } ?? false
+            try? await Task.sleep(nanoseconds: UInt64(max(Self.hoverDelay, isOnFace ? 0.35 : 0) * 1_000_000_000))
             guard let self, !Task.isCancelled else { return }
             self.pendingOpen = nil
             if self.isOverClosed { self.open() }
@@ -222,7 +226,7 @@ final class NotchController {
     private func lookAtPointer() {
         let shape = model.geometry.frame(for: model.isExpanded ? model.openSize
                                                                 : model.geometry.closedSize(for: model.activity))
-        let eyes = CGPoint(x: model.isExpanded ? shape.midX : shape.minX + 19, y: shape.midY)
+        let eyes = CGPoint(x: model.isExpanded || model.geometry.isFaceCentered(for: model.activity) ? shape.midX : shape.minX + 19, y: shape.midY)
         model.face.look(at: NSEvent.mouseLocation, from: eyes)
     }
 

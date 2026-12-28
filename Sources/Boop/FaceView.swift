@@ -6,7 +6,8 @@ struct FaceView: View {
     @ObservedObject var face: FaceModel
     /// Height of the face; it is half again as wide.
     let size: CGFloat
-    var color = Color.white
+    /// Instead of the usual white. A color chosen in the settings comes first.
+    var tint: Color?
     /// False while out of sight, so nothing is animated for nobody.
     var isVisible = true
     @Environment(\.accessibilityReduceMotion) private var isStill
@@ -36,6 +37,8 @@ struct FaceView: View {
         .accessibilityLabel("Boop: \(face.mood.line)")
     }
 
+    private var color: Color { face.color == .white ? tint ?? .white : Color(face.color.onBlack) }
+
     private var isSquished: Bool { face.mood == .booped && !isStill }
 
     private var features: some View {
@@ -44,7 +47,7 @@ struct FaceView: View {
             eye(isLeft: false).offset(x: size * 0.36)
             mouth.offset(y: size * 0.33).transition(.scale(scale: 0.3))
         }
-        .offset(x: gaze.x * size * 0.13, y: -gaze.y * size * 0.09 - size * 0.05)
+        .offset(x: gaze.x * size * 0.2, y: -gaze.y * size * 0.12 - size * 0.05)
         .animation(isStill ? nil : .spring(response: 0.3, dampingFraction: 0.75), value: face.gaze)
     }
 
@@ -59,8 +62,9 @@ struct FaceView: View {
         switch face.mood {
         case .awake, .tired:
             let open = face.mood == .tired ? 0.2 : 0.44
-            openEye.frame(width: size * eyeWidth, height: size * (face.isBlinking ? 0.06 : face.style == .classic ? open : open * 0.95))
-                .animation(.easeInOut(duration: 0.08), value: face.isBlinking)
+            let isShut = face.isBlinking || (face.isWinking && !isLeft)
+            openEye.frame(width: size * eyeWidth, height: size * (isShut ? 0.06 : face.style == .classic ? open : open * 0.95))
+                .animation(.easeInOut(duration: 0.08), value: isShut)
         case .excited:
             Circle().fill(color).frame(width: size * 0.36)
                 .overlay(alignment: .topLeading) { Circle().fill(.black).frame(width: size * 0.12).padding(size * 0.06) }

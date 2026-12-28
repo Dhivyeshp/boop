@@ -31,6 +31,19 @@ final class NotchTests: XCTestCase {
         XCTAssertFalse(external.isOverClosed(CGPoint(x: 2472, y: 1165), activity: .none))
     }
 
+    func testIdleFaceInTheMiddle() {
+        var centered = macBook, plain = external
+        XCTAssertEqual(centered.closedSize(for: .face).height, 32)
+        centered.centersFace = true
+        plain.centersFace = true
+        XCTAssertEqual(centered.closedSize(for: .face), CGSize(width: 185, height: 52)) // room below the camera
+        XCTAssertEqual(centered.closedSize(for: .music), macBook.closedSize(for: .music))
+        XCTAssertEqual(plain.closedSize(for: .face), CGSize(width: 180, height: 28)) // no camera in the way
+        XCTAssertTrue(centered.isOverChin(CGPoint(x: 756, y: 940), activity: .face))
+        XCTAssertFalse(centered.isOverChin(CGPoint(x: 756, y: 970), activity: .face))
+        XCTAssertFalse(centered.isOverChin(CGPoint(x: 756, y: 940), activity: .music))
+    }
+
     func testDraggedFilesGetABiggerTarget() {
         let justBelow = CGPoint(x: 756, y: 982 - 32 - 15)
         XCTAssertFalse(macBook.isOverClosed(justBelow, activity: .none))

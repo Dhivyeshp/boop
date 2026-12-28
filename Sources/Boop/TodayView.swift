@@ -3,6 +3,7 @@ import SwiftUI
 
 /// The day at a glance: the date, what is planned, and what is due.
 struct TodayView: View {
+    @Environment(\.accent) private var accent
     @ObservedObject var calendar: CalendarMonitor
     let isVisible: Bool
     let askForEvents: () -> Void
@@ -20,7 +21,7 @@ struct TodayView: View {
 
     private func date(_ now: Date) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(now.formatted(.dateTime.weekday(.wide))).font(.system(size: 11, weight: .semibold)).foregroundStyle(.orange)
+            Text(now.formatted(.dateTime.weekday(.wide))).font(.system(size: 11, weight: .semibold)).foregroundStyle(accent)
             Text(now.formatted(.dateTime.day())).font(.system(size: 40, weight: .semibold, design: .rounded)).frame(height: 44)
             if calendar.readsEvents {
                 Text(calendar.agenda.summary(at: now)).font(.system(size: 10, weight: .medium)).foregroundStyle(.secondary).lineLimit(1)
@@ -54,7 +55,7 @@ struct TodayView: View {
                     ForEach(Array(left.enumerated()), id: \.offset) { _, event in
                         HStack(spacing: 6) {
                             Text(event.start <= now ? "Now" : event.start.formatted(date: .omitted, time: .shortened))
-                                .foregroundStyle(event.start <= now ? Color.orange : Color.secondary).monospacedDigit()
+                                .foregroundStyle(event.start <= now ? accent : Color.secondary).monospacedDigit()
                                 .lineLimit(1).fixedSize()
                             Text(event.title).fontWeight(.medium).lineLimit(1)
                             Spacer(minLength: 0)
@@ -77,7 +78,7 @@ struct TodayView: View {
                     ForEach(calendar.tasks) { task in
                         Button { calendar.toggle(task) } label: {
                             HStack(spacing: 6) {
-                                Image(systemName: task.isDone ? "checkmark.circle.fill" : "circle").foregroundStyle(task.isDone ? Color.orange : Color.secondary)
+                                Image(systemName: task.isDone ? "checkmark.circle.fill" : "circle").foregroundStyle(task.isDone ? accent : Color.secondary)
                                 Text(task.title).fontWeight(.medium).strikethrough(task.isDone).foregroundStyle(task.isDone ? Color.secondary : Color.white).lineLimit(1)
                                 Spacer(minLength: 0)
                             }

@@ -1,7 +1,10 @@
 # What's new
 
-## 0.4.2
+## 0.5.0
 
+- Make the notch yours, in Settings > Look: any color for it, any accent color, rounder or squarer corners, darker or clearer glass
+- Make Boop yours: fur and eyes in any color, bear, cat or bunny ears, and a bow, party hat, crown, glasses or headphones, with a live preview and a Surprise me button
+- The small face beside the camera blinks more, winks, looks around and bobs, and sits in the middle of the notch when nothing is going on
 - The mirror works again, is almost three times as big, and stays open until you close it or click in another app
 - The notch no longer closes and opens again when you leave the Claude page or your notes
 

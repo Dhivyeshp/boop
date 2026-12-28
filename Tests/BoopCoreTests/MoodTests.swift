@@ -72,9 +72,15 @@ final class MoodTests: XCTestCase {
         XCTAssertEqual(arbiter.current(at: now), .music)
     }
 
-    func testFidgetsCoverEverythingButMostlyBlink() {
+    func testFidgetsCoverEverythingAndBlinkMost() {
         let picks = stride(from: 0.0, to: 1.0, by: 0.01).map(Fidget.pick)
         XCTAssertEqual(Set(picks), Set(Fidget.allCases))
-        XCTAssertGreaterThanOrEqual(picks.filter { $0 == .blink }.count, 50)
+        let count = Dictionary(grouping: picks) { $0 }.mapValues(\.count)
+        XCTAssertEqual(count.max { $0.value < $1.value }?.key, .blink)
+        XCTAssertGreaterThanOrEqual(count[.blink]! + count[.blinkTwice]! + count[.wink]!, 50)
+    }
+
+    func testFidgetsLessOftenOnBattery() {
+        XCTAssertLessThan(PowerBudget.pluggedIn.fidgetPause.upperBound, PowerBudget.battery.fidgetPause.upperBound)
     }
 }
