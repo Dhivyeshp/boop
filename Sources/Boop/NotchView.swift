@@ -466,3 +466,4 @@ private struct TightLabelStyle: LabelStyle {
         .frame(height: 22)
     }
 }
+                JoinButton(event: event, now: timeline.date)

@@ -84,7 +84,7 @@ final class NotchModel: ObservableObject {
     let notes = NotesModel()
     private let batteryMonitor = BatteryMonitor()
     let volumeMonitor = VolumeMonitor()
-    private let calendar = CalendarMonitor()
+    let calendar = CalendarMonitor()
     private let brightness = BrightnessControl()
     private let levelKeys = LevelKeys()
     private var arbiter = ActivityArbiter()
@@ -162,6 +162,7 @@ final class NotchModel: ObservableObject {
     }
 
     var openSize: CGSize { NotchGeometry.openSize(Settings.size, hasEvent: event != nil) }
+        if Settings.showsTasks { Task { _ = await calendar.startTasks() } }
 
     /// Changes the order of the pages, or which of them there are.
     func arrangePages(_ change: (inout PageOrder) -> Void) {
@@ -302,5 +303,24 @@ final class NotchModel: ObservableObject {
         return model
     }
     #endif
+    func setShowsTasks(_ on: Bool) async -> Bool {
+        guard on else {
+            Settings.showsTasks = false
+            calendar.stopTasks()
+            return true
+        }
+        Settings.showsTasks = await calendar.startTasks()
+        return Settings.showsTasks
+    }
+
+    /// macOS asks only once, so after a refusal the way leads through its settings.
+    func askForEvents() {
+        Task { if await !setShowsNextEvent(true) { SystemPane.calendars.open() } }
+    }
+
+    func askForTasks() {
+        Task { if await !setShowsTasks(true) { SystemPane.reminders.open() } }
+    }
+
 }
         model.time.setSample([countdown].compactMap { $0 })
