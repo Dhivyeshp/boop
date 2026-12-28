@@ -339,22 +339,12 @@ private struct ExpandedView: View {
 
     var body: some View {
         VStack(spacing: 8) {
-            HStack(spacing: 2) { // either side of the camera
-                tab(.music, "music.note", "Now playing")
-                tab(.timer, "timer", "Timer")
-                tab(.clips, "doc.on.clipboard", "Copied")
-                tab(.notes, "note.text", "Notes")
-                tab(.chat, "bubble.left", "Ask Claude")
-                tab(.boop, "face.smiling", "Boop")
+            HStack(spacing: 1) { // either side of the camera
+                let pages = model.pages.visible.compactMap(Page.init)
+                ForEach(pages.prefix(5), id: \.self) { tab($0) }
                 Spacer()
-                if model.page == .clips && !clipboard.history.clips.isEmpty {
-                    Button(action: clipboard.clear) { icon("trash") }
-                        .buttonStyle(.plain)
-                        .foregroundStyle(.secondary)
-                        .help("Clear")
-                        .accessibilityLabel("Clear")
-                }
-                if let battery = model.battery {
+                ForEach(pages.dropFirst(5), id: \.self) { tab($0) }
+                if let battery = model.battery, !Settings.isMinimal {
                     Label("\(battery.percent)%", systemImage: battery.isPluggedIn ? "bolt.fill" : "battery.75")
                         .foregroundStyle(battery.isPluggedIn ? Color.green : Color.secondary)
                         .monospacedDigit()
@@ -367,15 +357,17 @@ private struct ExpandedView: View {
                 // Side by side, sliding under the notch's outline. The gap keeps neighbors out of sight.
                 let step = proxy.size.width + Self.margin * 2
                 HStack(spacing: Self.margin * 2) {
-                    ForEach(Page.allCases, id: \.self) { page in
+                    ForEach(model.pages.visible.compactMap(Page.init), id: \.self) { page in
                         content(of: page)
                             .frame(width: proxy.size.width, height: proxy.size.height)
+                        .labelStyle(TightLabelStyle())
+                        .padding(.leading, 4)
                             .opacity(page == model.page ? 1 : 0)
                             .allowsHitTesting(page == model.page)
                             .accessibilityHidden(page != model.page)
                     }
                 }
-                .offset(x: -step * CGFloat(model.page.rawValue))
+                .offset(x: -step * CGFloat(model.pages.visible.firstIndex(of: model.page.rawValue) ?? 0))
             }
             if let event = model.event { EventRow(event: event) }
         }
@@ -432,10 +424,10 @@ private extension ExpandedView {
         Image(systemName: symbol).frame(width: 26, height: 22).contentShape(Rectangle())
     }
 
-    func tab(_ page: Page, _ symbol: String, _ label: String) -> some View {
+    func tab(_ page: Page) -> some View {
         let isSelected = model.page == page
         return Button { model.page = page } label: {
-            icon(symbol).background {
+            icon(page.symbol).background {
                 if isSelected {
                     GlassPane(shape: Capsule()).matchedGeometryEffect(id: "selected", in: tabs)
                 }
@@ -443,8 +435,8 @@ private extension ExpandedView {
         }
         .buttonStyle(.plain)
         .foregroundStyle(isSelected ? Color.white : Color.secondary)
-        .help(label)
-        .accessibilityLabel(label)
+        .help(page.title)
+        .accessibilityLabel(page.title)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
@@ -461,6 +453,13 @@ private struct EventRow: View {
                 Text(event.countdown(at: timeline.date) ?? event.start.formatted(date: .omitted, time: .shortened))
                     .monospacedDigit()
             }
+/// The symbol right beside its text, where every point counts.
+private struct TightLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 2) { configuration.icon; configuration.title }
+    }
+}
+
             .font(.system(size: 11, weight: .medium))
             .foregroundStyle(.secondary)
         }

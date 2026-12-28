@@ -3,8 +3,42 @@ import BoopCore
 import Combine
 
 /// The sections of the open notch.
-enum Page: Int, CaseIterable {
-    case music, timer, clips, notes, chat, boop
+enum Page: String, CaseIterable, Storable {
+    case music, timer, today, clips, notes, chat, tools, boop
+
+    var title: String {
+        switch self {
+        case .music: return "Now playing"
+        case .timer: return "Time"
+        case .today: return "Today"
+        case .clips: return "Copied"
+        case .notes: return "Notes"
+        case .chat: return "Ask Claude"
+        case .tools: return "Tools"
+        case .boop: return "Boop"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .music: return "music.note"
+        case .timer: return "timer"
+        case .today: return "calendar"
+        case .clips: return "doc.on.clipboard"
+        case .notes: return "note.text"
+        case .chat: return "bubble.left"
+        case .tools: return "square.grid.2x2"
+        case .boop: return "face.smiling"
+        }
+    }
+
+    static var order: PageOrder {
+        get { PageOrder(known: allCases.map(\.rawValue), stored: Settings.pageOrder, hidden: Settings.hiddenPages) }
+        set {
+            Settings.pageOrder = newValue.all
+            Settings.hiddenPages = Array(newValue.hidden)
+        }
+    }
 
     /// Pages to type on.
     var takesKeyboard: Bool { self == .notes || self == .chat }
@@ -36,6 +70,7 @@ final class NotchModel: ObservableObject {
         didSet { if page == .music, page != oldValue, isExpanded { music.catchUp() } }
     }
     @Published var isDropTarget = false
+    @Published private(set) var pages = Page.order
     @Published private(set) var activity: Activity = .none
     @Published private(set) var battery: BatteryState?
     @Published private(set) var event: UpcomingEvent?
@@ -126,11 +161,18 @@ final class NotchModel: ObservableObject {
         }
     }
 
-    var openSize: CGSize { NotchGeometry.openSize(hasEvent: event != nil) }
+    var openSize: CGSize { NotchGeometry.openSize(Settings.size, hasEvent: event != nil) }
+
+    /// Changes the order of the pages, or which of them there are.
+    func arrangePages(_ change: (inout PageOrder) -> Void) {
+        change(&pages)
+        Page.order = pages
+        if !pages.visible.contains(page.rawValue), let first = pages.visible.first.flatMap(Page.init) { page = first }
+    }
 
     /// Moves by one page; false at either end.
     func turnPage(by step: Int) -> Bool {
-        guard let next = Page(rawValue: page.rawValue + step) else { return false }
+        guard let next = pages.neighbor(of: page.rawValue, by: step).flatMap(Page.init) else { return false }
         page = next
         tools.say = { [weak self] in self?.flash(.notice(symbol: $0, text: $1), for: 4) }
         alerts.say = tools.say

@@ -54,3 +54,15 @@ enum Settings {
         set { hidesFace = !newValue }
     }
 }
+    @Stored("pageOrder") static var pageOrder: [String] = []
+    @Stored("hiddenPages") static var hiddenPages: [String] = []
+    @Stored("size") static var size = NotchGeometry.Size.regular
+    @Stored("theme") static var theme = Theme.glass
+    @Stored("hoverDelay") static var hoverDelay = 0.08
+    @Stored("bounce") static var bounce = 0.2
+    @Stored("isMinimal") static var isMinimal = false
+    @Stored("playsSounds") static var playsSounds = true
+    @Stored("display") static var display = DisplayChoice.automatic
+    @Stored("peeksAtSongs") static var peeksAtSongs = true
+    @Stored("showsLyrics") static var showsLyrics = false
+    @Stored("swipesSongs") static var swipesSongs = false
