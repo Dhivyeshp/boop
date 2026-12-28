@@ -302,8 +302,8 @@ final class CharacterScene {
             }
             item.addChildNode(Self.furBall(500, radius: 0.075, stretch: SIMD3(1, 1, 1), length: 0.05, color: SIMD3(1, 0.97, 0.94)))
             item.childNodes.last?.position.y = 0.63
-            item.position = SCNVector3(-0.1, 1.08, 0.1)
-            item.scale = SCNVector3(1.15, 1, 1.15)
+            item.position = SCNVector3(-0.1, 1.06, 0.1)
+            item.scale = SCNVector3(1.15, 0.86, 1.15)
             item.eulerAngles = SCNVector3(0.06, 0, 0.12)
         case .crown:
             tuft.isHidden = true
@@ -334,7 +334,7 @@ final class CharacterScene {
             face.addChildNode(item)
             return
         case .headphones:
-            item.addChildNode(Self.line(0.06, cloth) { t in SCNVector3(1.36 * sin(t * 1.5), 1.32 * cos(t * 1.5), 0) })
+            item.addChildNode(Self.line(0.06, cloth, beads: 160) { t in SCNVector3(1.36 * sin(t * 1.5), 1.32 * cos(t * 1.5), 0) })
             for side in [-1.0, 1.0] {
                 item.addChildNode(Self.ball(0.4, cloth, at: (side * 1.38, 0.08, 0.05), scale: (0.4, 1, 1)))
                 item.addChildNode(Self.ball(0.38, Self.matte(NSColor(white: 0.16, alpha: 1), roughness: 0.8), at: (side * 1.27, 0.08, 0.05), scale: (0.4, 1, 1)))
@@ -687,8 +687,8 @@ final class CharacterScene {
     }
 
     /// A drawn line with tapered ends, through the places for -1 to 1.
-    private static func line(_ thickness: Double, _ material: SCNMaterial, through place: (Double) -> SCNVector3) -> SCNNode {
-        let beads = SCNNode(), count = 40
+    private static func line(_ thickness: Double, _ material: SCNMaterial, beads count: Int = 40, through place: (Double) -> SCNVector3) -> SCNNode {
+        let beads = SCNNode()
         for bead in 0...count {
             let t = Double(bead) / Double(count) * 2 - 1, at = place(t)
             let sphere = SCNSphere(radius: thickness * (0.35 + 0.65 * (1 - pow(t, 4))))
