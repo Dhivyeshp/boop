@@ -38,6 +38,7 @@ jobs:
           cat chat.log
           grep -qF "claude.ai/new?q=Hello%20from%20the%20notch" chat.log
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: snapshots
           path: build/snapshots

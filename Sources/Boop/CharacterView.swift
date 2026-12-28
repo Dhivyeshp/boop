@@ -29,11 +29,15 @@ struct CharacterView: View {
             var warmUp: Task<Void, Never>?
             var isResting = false
             var isWanted = false
+            var wasInSight = false
             var power = PowerBudget.pluggedIn
 
             /// Only as many frames as there is something to see, and none at all when there isn't.
             func pace(_ view: SCNView) {
-                let isInSight = view.window?.occlusionState.contains(.visible) ?? false
+                // Covered only counts once macOS has called it visible before, so a doubtful answer never freezes Boop.
+                let isVisibleNow = view.window?.occlusionState.contains(.visible) ?? false
+                wasInSight = wasInSight || isVisibleNow
+                let isInSight = view.window != nil && (isVisibleNow || !wasInSight)
                 let rate = isWanted && isInSight ? (isResting ? power.idle : power.lively) : 0
                 if rate > 0, view.preferredFramesPerSecond != rate { view.preferredFramesPerSecond = rate }
                 character?.puppet.run(rate > 0)

@@ -126,6 +126,7 @@ enum Snapshots {
             model.isExpanded = false
             _ = await frames(over: 1)
             let closed = await frames(over: 2)
+            for window in NSApp.windows { print("\(type(of: window)): visible \(window.isVisible), in sight \(window.occlusionState.contains(.visible))") }
             print("Frames a second: idle \(idle), booped \(booped), closed \(closed)")
             fflush(stdout)
         }
