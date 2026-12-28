@@ -3,6 +3,7 @@
 ## 0.5.1
 
 - Boop can install updates by itself, while you're away and no timer runs. Switch it on in Settings > General
+- Blinks glide shut and open again instead of snapping
 
 ## 0.5.0
 
