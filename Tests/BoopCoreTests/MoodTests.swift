@@ -38,6 +38,23 @@ final class MoodTests: XCTestCase {
         XCTAssertEqual(feelings.mood(at: now.addingTimeInterval(7)), .grooving)
     }
 
+    func testManyQuickBoopsTickle() {
+        var slow = Feelings(now: now), quick = Feelings(now: now)
+        for n in 0..<Feelings.ticklesAt {
+            slow.boop(now: now.addingTimeInterval(Double(n) * 2))
+            quick.boop(now: now.addingTimeInterval(Double(n) * 0.3))
+        }
+        XCTAssertEqual(slow.mood(at: now.addingTimeInterval(10)), .booped)
+        XCTAssertEqual(quick.mood(at: now.addingTimeInterval(2)), .tickled)
+        XCTAssertEqual(quick.mood(at: now.addingTimeInterval(5)), .awake)
+    }
+
+    func testAFileNearbyIsExciting() {
+        var feelings = Feelings(now: now)
+        feelings.isOffered = true
+        XCTAssertEqual(feelings.mood(at: now.addingTimeInterval(9_999)), .excited)
+    }
+
     func testGazeFollowsWhatIsNear() {
         let eyes = CGPoint(x: 100, y: 100)
         XCTAssertEqual(Gaze.toward(CGPoint(x: 400, y: 100), from: eyes), CGPoint(x: 1, y: 0))

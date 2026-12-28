@@ -79,7 +79,7 @@ public struct CharacterMotion: Sendable {
             lift.velocity += 1.6
             antenna.velocity += next.boops % 2 == 0 ? 9 : -9
         }
-        let isSleepy = next.mood == .asleep || next.mood == .yawning, looks = !isSleepy && next.mood != .booped
+        let isSleepy = next.mood == .asleep || next.mood == .yawning, looks = !isSleepy && next.mood != .booped && next.mood != .tickled
         squash.target = next.isPressed ? 0.8 : next.isHopping ? 1.07 : 1
         lift.target = next.isHopping ? 0.2 : 0
         lean.target = next.isTilted ? -0.14 : next.mood == .asleep ? 0.08 : 0
@@ -111,13 +111,13 @@ public struct CharacterMotion: Sendable {
 
     private var wantedEyes: Eyes {
         switch pose.mood {
-        case .happy, .proud, .grooving, .booped: return .happy
+        case .happy, .proud, .grooving, .booped, .tickled: return .happy
         case .asleep, .yawning: return .sleepy
         default: return .open
         }
     }
     private var wantedOpenness: Double { eyes != .open ? 1 : pose.isBlinking ? 0.06 : pose.mood == .tired ? 0.5 : 1 }
-    private var wantsMouthOpen: Bool { [.yawning, .booped, .grooving].contains(pose.mood) }
+    private var wantsMouthOpen: Bool { [.yawning, .booped, .grooving, .tickled, .excited].contains(pose.mood) }
 
     private mutating func move(_ time: Double) {
         for spring in Self.springs { self[keyPath: spring].step(time) }
@@ -132,7 +132,7 @@ public struct CharacterMotion: Sendable {
         beat = (beat + time / 2.2).truncatingRemainder(dividingBy: 1)
         typing = (typing + time).truncatingRemainder(dividingBy: 3.2)
         let fade = 1 - exp(-5 * time)
-        danceAmount += ((pose.mood == .grooving ? 1 : 0) - danceAmount) * fade
+        danceAmount += (([.grooving, .tickled].contains(pose.mood) ? 1 : 0) - danceAmount) * fade
         typingAmount += ((pose.mood == .awake || pose.mood == .tired ? 1 : 0) - typingAmount) * fade
     }
 }

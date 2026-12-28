@@ -13,9 +13,9 @@ struct FaceView: View {
 
     var body: some View {
         Group {
-            if face.mood == .grooving && isVisible && !isStill {
+            if [.grooving, .tickled].contains(face.mood) && isVisible && !isStill {
                 TimelineView(.animation(minimumInterval: 1 / Double(max(face.power.small, 1)), paused: face.power.small == 0)) { timeline in
-                    let beat = timeline.date.timeIntervalSinceReferenceDate * .pi / 0.55
+                    let beat = timeline.date.timeIntervalSinceReferenceDate * .pi / (face.mood == .tickled ? 0.2 : 0.55)
                     features
                         .rotationEffect(.degrees(sin(beat / 2) * 9))
                         .offset(y: -abs(sin(beat)) * size * 0.12 + size * 0.05)
@@ -50,7 +50,7 @@ struct FaceView: View {
 
     /// Only an open eye looks around.
     private var gaze: CGPoint {
-        [.awake, .happy, .tired].contains(face.mood) && !isStill ? face.gaze : .zero
+        [.awake, .happy, .tired, .excited].contains(face.mood) && !isStill ? face.gaze : .zero
     }
 
     private var line: StrokeStyle { StrokeStyle(lineWidth: max(size * 0.095, 1.5), lineCap: .round, lineJoin: .round) }
@@ -62,11 +62,14 @@ struct FaceView: View {
             Capsule().fill(color)
                 .frame(width: size * 0.23, height: size * (face.isBlinking ? 0.06 : open))
                 .animation(.easeInOut(duration: 0.08), value: face.isBlinking)
+        case .excited:
+            Circle().fill(color).frame(width: size * 0.36)
+                .overlay(alignment: .topLeading) { Circle().fill(.black).frame(width: size * 0.12).padding(size * 0.06) }
         case .happy, .proud, .grooving:
             Arc(bend: -1).stroke(color, style: line).frame(width: size * 0.3, height: size * 0.2)
         case .asleep, .yawning:
             Arc(bend: 1).stroke(color.opacity(0.75), style: line).frame(width: size * 0.3, height: size * 0.12)
-        case .booped:
+        case .booped, .tickled:
             Squint().stroke(color, style: line).frame(width: size * 0.22, height: size * 0.3)
                 .scaleEffect(x: isLeft ? 1 : -1)
         }
@@ -79,6 +82,7 @@ struct FaceView: View {
         case .tired: Arc(bend: -1).stroke(color, style: line).frame(width: size * 0.24, height: size * 0.07)
         case .asleep: Circle().fill(color.opacity(0.75)).frame(width: size * 0.11)
         case .yawning: Ellipse().fill(color).frame(width: size * 0.24, height: size * 0.32)
+        case .tickled, .excited: Ellipse().fill(color).frame(width: size * 0.3, height: size * 0.24)
         case .grooving: Ellipse().fill(color).frame(width: size * 0.2, height: size * 0.17)
         case .booped: Ellipse().fill(color).frame(width: size * 0.18, height: size * 0.22)
         }

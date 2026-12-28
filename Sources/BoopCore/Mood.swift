@@ -5,7 +5,7 @@ import Foundation
 
 /// How Boop feels. The face and the words follow from this.
 public enum Mood: String, CaseIterable, Sendable {
-    case awake, happy, tired, yawning, asleep, grooving, proud, booped
+    case awake, happy, tired, yawning, asleep, grooving, proud, booped, tickled, excited
 
     public var line: String {
         switch self {
@@ -17,6 +17,8 @@ public enum Mood: String, CaseIterable, Sendable {
         case .grooving: return "This one's good"
         case .proud: return "Time's up, nice work"
         case .booped: return "Boop!"
+        case .tickled: return "Hahaha, stop it!"
+        case .excited: return "Ooh, for me?"
         }
     }
 }
@@ -31,6 +33,14 @@ public struct Feelings: Sendable {
     private var lastStir: Date
     private var boopedUntil = Date.distantPast
     private var proudUntil = Date.distantPast
+    private var tickledUntil = Date.distantPast
+    private var recentBoops: [Date] = []
+    /// A file is being dragged nearby.
+    public var isOffered = false
+
+    /// This many boops within `ticklesWithin` seconds tickle.
+    public static let ticklesAt = 6
+    static let ticklesWithin: TimeInterval = 4
 
     public init(now: Date) { lastStir = now }
 
@@ -40,6 +50,11 @@ public struct Feelings: Sendable {
     public mutating func boop(now: Date) {
         lastStir = now
         boopedUntil = now.addingTimeInterval(0.7)
+        recentBoops = recentBoops.filter { now.timeIntervalSince($0) < Self.ticklesWithin } + [now]
+        if recentBoops.count >= Self.ticklesAt {
+            recentBoops = []
+            tickledUntil = now.addingTimeInterval(2.5)
+        }
     }
 
     public mutating func finishTimer(now: Date) {
@@ -48,7 +63,9 @@ public struct Feelings: Sendable {
     }
 
     public func mood(at now: Date) -> Mood {
+        if now < tickledUntil { return .tickled }
         if now < boopedUntil { return .booped }
+        if isOffered { return .excited }
         if now < proudUntil { return .proud }
         if isMusicPlaying { return .grooving }
         if now.timeIntervalSince(lastStir) >= Self.sleepsAfter { return .asleep }

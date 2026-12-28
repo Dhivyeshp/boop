@@ -111,6 +111,15 @@ final class FaceModel: ObservableObject {
         pop?.volume = 0.25
         pop?.play()
         refresh(again: 0.75)
+        refresh(after: 2.6) // laughing takes longer
+    }
+
+    /// A file is being dragged toward the notch, or no longer is.
+    func setOffered(_ isOffered: Bool) {
+        guard feelings.isOffered != isOffered else { return }
+        feelings.isOffered = isOffered
+        feelings.stir(now: Date())
+        refresh()
     }
 
     /// Called as the pointer moves; `eyes` is where the face is on screen.
