@@ -116,16 +116,12 @@ struct WelcomeView: View {
     }
 }
 
-/// The optional parts, each with what it needs and why.
-/// The switches, for the tour and, with a few more, for the settings.
+/// The switches that matter most, for the tour and the settings.
 struct Choices: View {
     let model: NotchModel
-    var isFull = false
     @State private var keepsClips = Settings.keepsClips
     @State private var replacesPopUps = Settings.replacesPopUps
     @State private var showsNextEvent = Settings.showsNextEvent
-    @State private var showsFace = Settings.showsFace
-    @State private var keepsAwake = false
     @State private var opensAtLogin = LoginItem.isOn
     @State private var problem: String?
 
@@ -139,18 +135,9 @@ struct Choices: View {
                 : "Needs Accessibility, to catch those keys before macOS does.", $replacesPopUps)
             Divider().overlay(.white.opacity(0.1))
             row("power", "Open at login", "So I'm there when your Mac starts.", $opensAtLogin)
-            if isFull {
-                Divider().overlay(.white.opacity(0.1))
-                row("face.smiling", "Boop's face beside the camera", "Shows when nothing else is going on.", $showsFace)
-                Divider().overlay(.white.opacity(0.1))
-                row("cup.and.saucer.fill", "Keep the Mac awake", "The screen stays on until you turn this off, Boop quits or the battery runs low.", $keepsAwake)
-            }
         }
         .padding(.horizontal, 14)
         .background(GlassPane(shape: RoundedRectangle(cornerRadius: 16, style: .continuous), strength: 0.6))
-        .onChange(of: showsFace) { if $0 != Settings.showsFace { model.setShowsFace($0) } }
-        .onChange(of: keepsAwake) { model.keepAwake.set($0) }
-        .onReceive(model.keepAwake.$isOn) { keepsAwake = $0 }
         .onChange(of: keepsClips) { model.setKeepsClips($0) }
         .onChange(of: replacesPopUps) { model.setReplacesPopUps($0) }
         .onChange(of: showsNextEvent) { on in

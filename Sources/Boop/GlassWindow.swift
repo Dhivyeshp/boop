@@ -5,7 +5,7 @@ import SwiftUI
 @MainActor
 final class GlassWindow: NSObject, NSWindowDelegate {
     static let tourSize = CGSize(width: 480, height: 540)
-    static let settingsSize = CGSize(width: 480, height: 500)
+    static let settingsSize = CGSize(width: 640, height: 560)
 
     private let title: String
     private let size: CGSize
