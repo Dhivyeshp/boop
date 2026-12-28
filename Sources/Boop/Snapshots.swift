@@ -535,6 +535,7 @@ enum Snapshots {
         let size = NotchGeometry.windowSize
         panel.setFrame(CGRect(x: screen.midX - size.width / 2, y: screen.maxY - size.height, width: size.width, height: size.height), display: true)
         panel.orderFrontRegardless()
+        OwnSpace.hold(panel)
         print("Reduce Transparency: \(NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency)")
         fflush(stdout)
         if page == .music, !isClosed { tryMusic() }

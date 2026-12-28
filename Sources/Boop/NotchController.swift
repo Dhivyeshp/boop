@@ -101,6 +101,7 @@ final class NotchController {
         panel.contentView = view
         place()
         panel.orderFrontRegardless()
+        OwnSpace.hold(panel)
         model.start()
 
         monitor = NSEvent.addGlobalMonitorForEvents(matching: [.mouseMoved, .leftMouseDown, .leftMouseDragged, .leftMouseUp]) { [weak self] event in
