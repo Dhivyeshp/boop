@@ -2,6 +2,7 @@ name: Build
 on: [push, pull_request]
 permissions:
   contents: read
+  actions: read # to fetch the pictures of the last build
 jobs:
   # Two machines at once: this one checks, the other builds the app.
   check:
@@ -17,12 +18,26 @@ jobs:
           sudo defaults write com.apple.universalaccess reduceTransparency -bool false || true
           defaults write com.apple.universalaccess reduceTransparency -bool false || true
           defaults read com.apple.universalaccess reduceTransparency || true
-          for page in music timer clips notes chat boop; do
+          for page in music timer today clips notes chat tools boop; do
             .build/debug/Boop --demo $page & demo=$!
             sleep 3
             screencapture -x build/snapshots/screen-$page.png || echo "No screen to capture"
             kill $demo
           done
+      - name: What looks different from the last build on main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          last=$(gh run list -w build.yml -b main -s success -L 1 --json databaseId -q '.[0].databaseId')
+          { echo "### Pictures that changed"; } >> "$GITHUB_STEP_SUMMARY"
+          if [ -n "$last" ] && gh run download "$last" -n snapshots -D build/before; then
+            .build/debug/Boop --compare build/before build/snapshots | tee changes.txt
+            if [ -s changes.txt ]; then cat changes.txt; else echo "None"; fi >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "There is nothing to compare with." >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: An update would arrive whole
+        run: .build/debug/Boop --try-update
       - name: Boop moves when it should, and only then
         run: |
           # Runners also ask for less motion, and then Boop rightly holds still.
@@ -33,6 +48,21 @@ jobs:
           kill $demo
           cat frames.log
           awk '/Frames a second/ { ok = $5 + 0 >= 12 && $7 + 0 >= 45 && $9 + 0 == 0 } END { exit !ok }' frames.log
+      - name: Opening and turning pages never stalls
+        run: |
+          BOOP_STALLS=1 .build/debug/Boop --demo boop > stalls.log & demo=$!
+          for _ in $(seq 70); do grep -q "round 2" stalls.log && break; sleep 0.5; done
+          kill $demo
+          cat stalls.log
+          grep -q "round 2" stalls.log
+      - name: It stays quiet while music plays
+        run: |
+          BOOP_CLOSED=1 .build/debug/Boop --demo music > /dev/null & demo=$!
+          sleep 5
+          used=$(top -l 2 -s 10 -pid $demo -stats cpu | tail -1 | tr -d ' ')
+          kill $demo
+          echo "Processor use with music: $used%"
+          awk -v used="$used" 'BEGIN { exit !(used != "" && used < 12) }'
       - name: The players understand Boop's scripts
         run: |
           .build/debug/Boop --demo music > music.log & demo=$!
@@ -68,7 +98,7 @@ jobs:
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
-      - run: UNIVERSAL=1 ./scripts/build-app.sh && lipo -archs build/Boop.app/Contents/MacOS/Boop
+      - run: UNIVERSAL=1 DISK_IMAGE=1 ./scripts/build-app.sh && lipo -archs build/Boop.app/Contents/MacOS/Boop
       - name: Allow motion, so that what follows is measured with it
         run: |
           sudo defaults write com.apple.universalaccess reduceMotion -bool false || true
@@ -86,11 +116,23 @@ jobs:
           closed=$(usage)
           echo "Processor use with the notch closed: $closed%"
           awk -v used="$closed" 'BEGIN { exit !(used != "" && used < 3) }'
-      - run: ditto -c -k --keepParent build/Boop.app Boop.zip
+      - name: The disk image holds the app
+        run: |
+          hdiutil attach -quiet -nobrowse -mountpoint /tmp/boop-image build/Boop.dmg
+          codesign --verify --deep --strict /tmp/boop-image/Boop.app && test -L /tmp/boop-image/Applications
+          hdiutil detach -quiet /tmp/boop-image
+      - name: A link from a script shows a message
+        run: |
+          open "boop://show?text=Hello+from+a+script&symbol=hammer.fill&seconds=10"; sleep 2
+          screencapture -x build/first/message.png
+          pgrep -x Boop
+      - run: ditto -c -k --keepParent build/Boop.app Boop.zip && mv build/Boop.dmg .
       - uses: actions/upload-artifact@v4
         with:
           name: Boop
-          path: Boop.zip
+          path: |
+            Boop.zip
+            Boop.dmg
       - uses: actions/upload-artifact@v4
         with:
           name: first-launch
@@ -122,6 +164,6 @@ jobs:
         with:
           name: Boop
       - if: steps.version.outputs.new
-        run: gh release create "$TAG" Boop.zip --target "$GITHUB_SHA" --title "Boop ${TAG#v}" --generate-notes
+        run: gh release create "$TAG" Boop.zip Boop.dmg --target "$GITHUB_SHA" --title "Boop ${TAG#v}" --generate-notes
         env:
           TAG: ${{ steps.version.outputs.tag }}
