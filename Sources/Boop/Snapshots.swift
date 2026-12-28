@@ -48,6 +48,31 @@ enum Snapshots {
         }
         save(.sample(activity: .event, event: event), as: "closed-event", in: folder)
         save(.sample(activity: .timer, countdown: running), as: "closed-timer", in: folder)
+        var watch = Stopwatch()
+        watch.toggle(now: now.addingTimeInterval(-75))
+        watch.lap(now: now.addingTimeInterval(-30))
+        watch.toggle(now: now)
+        for (name, mode) in [("time-several", TimeModel.Mode.timer), ("time-focus", .focus), ("time-focus-start", .focus), ("time-stopwatch", .stopwatch), ("time-clocks", .clocks)] {
+            let model = NotchModel.sample()
+            model.time.setSample(name == "time-several" ? [running, Countdown(duration: 300, now: now), Countdown(duration: 5_000, now: now)] : name == "time-focus" ? [running] : [],
+                                 mode: mode, focus: name == "time-focus" ? FocusSession() : nil,
+                                 clocks: ["America/New_York", "Europe/London", "Asia/Tokyo"], watch: watch)
+            model.page = .timer
+            model.isExpanded = true
+            save(model, as: name, in: folder)
+        }
+        let today = NotchModel.sample(event: event)
+        func planned(_ title: String, _ from: Double, _ to: Double, _ call: String? = nil) -> UpcomingEvent {
+            UpcomingEvent(title: title, start: now.addingTimeInterval(from * 60), end: now.addingTimeInterval(to * 60), isAllDay: false, call: call.flatMap(URL.init))
+        }
+        today.calendar.setSample([planned("Design review", -10, 20, "https://meet.google.com/abc-defg-hij"), planned("Lunch with Sam", 90, 150), planned("Dentist", 200, 230)],
+                                 tasks: [.init(id: "1", title: "Send the invoice", due: now), .init(id: "2", title: "Water the plants", due: now, isDone: true)])
+        for (name, model, page) in [("today", today, Page.today), ("today-off", .sample(), .today), ("tools", .sample(), .tools), ("tools-empty", .sample(), .tools)] {
+            if name == "tools" { model.tools.setSample() }
+            model.page = page
+            model.isExpanded = true
+            save(model, as: name, in: folder)
+        }
         for mood in Mood.allCases {
             let open = NotchModel.sample(song: song)
             open.face.setSample(mood, gaze: mood == .awake ? CGPoint(x: 0.75, y: -0.5) : .zero)
