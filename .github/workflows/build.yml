@@ -3,7 +3,8 @@ on: [push, pull_request]
 permissions:
   contents: read
 jobs:
-  build:
+  # Two machines at once: this one checks, the other builds the app.
+  check:
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
@@ -25,6 +26,14 @@ jobs:
             kill $demo
           done
           kill $fake
+      - uses: actions/upload-artifact@v4
+        with:
+          name: snapshots
+          path: build/snapshots
+  app:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
       - run: ./scripts/build-app.sh
       - name: The app starts and stays up
         run: open build/Boop.app && sleep 5 && pgrep -x Boop
@@ -33,7 +42,3 @@ jobs:
         with:
           name: Boop
           path: Boop.zip
-      - uses: actions/upload-artifact@v4
-        with:
-          name: snapshots
-          path: build/snapshots
