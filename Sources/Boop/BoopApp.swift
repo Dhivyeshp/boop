@@ -39,11 +39,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         item.button?.image = NSImage(systemSymbolName: "rectangle.topthird.inset.filled",
                                      accessibilityDescription: "Boop")
+    private let updateItem = NSMenuItem(title: "Check for Updates…", action: #selector(update), keyEquivalent: "")
+
+    /// Links such as boop://show?text=Hello, from other apps and scripts.
+    func application(_ application: NSApplication, open urls: [URL]) {
+        urls.compactMap(OutsideNotice.init).prefix(1).forEach { controller?.model.show($0) }
+    }
+
         let menu = NSMenu()
         menu.delegate = self
         let settingsItem = NSMenuItem(title: "Settings…", action: #selector(showSettings), keyEquivalent: ",")
         let tour = NSMenuItem(title: "Welcome Tour", action: #selector(showWelcome), keyEquivalent: "")
-        for item in [awakeItem, .separator(), settingsItem, tour] {
+        for item in [awakeItem, .separator(), settingsItem, tour, updateItem] {
             item.target = self
             menu.addItem(item)
         }
@@ -68,7 +75,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     func menuNeedsUpdate(_ menu: NSMenu) {
-        controller?.model.clipboard.save()
+        updateItem.title = controller?.model.updater.release.map { "Update to Boop \($0.version)…" } ?? "Check for Updates…"
         awakeItem.state = controller?.model.keepAwake.isOn == true ? .on : .off
     }
 
@@ -77,3 +84,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         awake.set(!awake.isOn)
     }
 }
+    @objc private func update() {
+        guard let updater = controller?.model.updater else { return }
+        Task {
+            if updater.release == nil { await updater.check() }
+            let alert = NSAlert()
+            if let release = updater.release {
+                alert.messageText = "Boop \(release.version) is out"
+                alert.informativeText = "You have \(Updater.current). Boop closes for a moment and opens again as the new version. "
+                    + "If volume and brightness stop showing in the notch afterwards, remove Boop from the Accessibility list in Privacy & Security and add it again."
+                alert.addButton(withTitle: "Update")
+                alert.addButton(withTitle: "What's New")
+                alert.addButton(withTitle: "Later")
+                NSApp.activate(ignoringOtherApps: true)
+                switch alert.runModal() {
+                case .alertFirstButtonReturn: updater.install()
+                case .alertSecondButtonReturn: NSWorkspace.shared.open(release.page)
+                default: break
+                }
+            } else {
+                if case let .failed(why) = updater.state { alert.messageText = why } else { alert.messageText = "You have the latest Boop, \(Updater.current)" }
+                NSApp.activate(ignoringOtherApps: true)
+                alert.runModal()
+            }
+        }
+    }
+
