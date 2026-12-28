@@ -356,11 +356,17 @@ private struct ExpandedView: View {
                 ForEach(pages.prefix(5), id: \.self) { tab($0) }
                 Spacer()
                 ForEach(pages.dropFirst(5), id: \.self) { tab($0) }
+                Button { model.openSettings?() } label: {
+                    Image(systemName: "gearshape").frame(width: 23, height: 22).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain).foregroundStyle(.secondary).help("Settings").accessibilityLabel("Settings")
                 if let battery = model.battery, !Settings.isMinimal {
+                    // The smallest size has no room for the symbol beside the camera.
+                    let isTight = Settings.size == .compact
                     Label("\(battery.percent)%", systemImage: battery.isPluggedIn ? "bolt.fill" : "battery.75")
                         .foregroundStyle(battery.isPluggedIn ? Color.green : Color.secondary)
                         .monospacedDigit()
-                        .labelStyle(TightLabelStyle())
+                        .labelStyle(TightLabelStyle(showsSymbol: !isTight))
                         .padding(.leading, 4)
                 }
             }
@@ -455,8 +461,13 @@ private extension ExpandedView {
 
 /// The symbol right beside its text, where every point counts.
 private struct TightLabelStyle: LabelStyle {
+    var showsSymbol = true
+
     func makeBody(configuration: Configuration) -> some View {
-        HStack(spacing: 2) { configuration.icon; configuration.title }
+        HStack(spacing: 2) {
+            if showsSymbol { configuration.icon }
+            configuration.title
+        }
     }
 }
 
