@@ -143,15 +143,27 @@ enum Snapshots {
 
     /// The 3D Boop in every mood. Rendered on its own, because window snapshots leave 3D views blank.
     private static func savePortraits(in folder: URL) {
-        func render(_ pose: CharacterScene.Pose, as name: String) {
-            let character = CharacterScene()
-            character.take(pose, animated: false)
+        func save(_ character: CharacterScene, as name: String, side: Double = 720) {
             let renderer = SCNRenderer(device: nil)
             renderer.scene = character.scene
             renderer.pointOfView = character.camera
-            let image = renderer.snapshot(atTime: 0, with: CGSize(width: 720, height: 720), antialiasingMode: .multisampling4X)
+            let image = renderer.snapshot(atTime: 0, with: CGSize(width: side, height: side), antialiasingMode: .multisampling4X)
             let data = image.tiffRepresentation.flatMap(NSBitmapImageRep.init(data:))?.representation(using: .png, properties: [:])
             try? data?.write(to: folder.appendingPathComponent(name + ".png"))
+        }
+        func render(_ pose: CharacterPose, as name: String) {
+            let character = CharacterScene()
+            character.show(pose)
+            save(character, as: name)
+        }
+        // A boop, every 1/30 of a second: pressed, let go after 0.1 s, awake again after 0.75 s.
+        let booped = CharacterScene()
+        for frame in 0..<30 {
+            if frame == 1 { booped.take(.init(isPressed: true)) }
+            if frame == 4 { booped.take(.init(mood: .booped, boops: 1)) }
+            if frame == 26 { booped.take(.init(boops: 1)) }
+            if frame > 0 { for _ in 0..<2 { booped.advance(by: 1.0 / 60) } }
+            save(booped, as: String(format: "boop-frame-%02d", frame), side: 240)
         }
         for mood in Mood.allCases { render(.init(mood: mood), as: "3d-\(mood.rawValue)") }
         render(.init(gaze: CGPoint(x: 1, y: 0.4)), as: "3d-looking")

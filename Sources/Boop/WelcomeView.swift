@@ -25,7 +25,7 @@ struct WelcomeView: View {
             Button(action: model.face.boop) {
                 CharacterView(face: model.face).frame(width: step == .choose ? 130 : 250).contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(SquishStyle(face: model.face))
             .help("Boop")
             .frame(height: step == .choose ? 92 : 220)
 

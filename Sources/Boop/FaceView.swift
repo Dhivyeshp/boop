@@ -129,7 +129,7 @@ struct BoopPage: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(SquishStyle(face: face))
         .help("Boop")
         .padding(.vertical, -6)
     }

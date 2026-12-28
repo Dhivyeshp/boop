@@ -11,7 +11,8 @@ struct CharacterView: View {
     var body: some View {
         Stage(isVisible: isVisible, isStill: isStill,
               pose: .init(mood: face.mood, gaze: isStill ? .zero : face.gaze, isBlinking: face.isBlinking,
-                          isHopping: face.isHopping && !isStill, isTilted: face.isTilted && !isStill))
+                          isHopping: face.isHopping && !isStill, isTilted: face.isTilted && !isStill,
+                          isPressed: face.isPressed && !isStill, boops: face.boops))
             .accessibilityElement()
             .accessibilityLabel("Boop: \(face.mood.line)")
     }
@@ -19,12 +20,12 @@ struct CharacterView: View {
     private struct Stage: NSViewRepresentable {
         let isVisible: Bool
         let isStill: Bool
-        let pose: CharacterScene.Pose
+        let pose: CharacterPose
 
         @MainActor final class Coordinator {
             var character: CharacterScene?
-            var pose: CharacterScene.Pose?
-            var livened: (Bool, Mood)?
+            var pose: CharacterPose?
+            var warmUp: Task<Void, Never>?
         }
 
         /// Clicks go through to the button around it.
@@ -38,31 +39,57 @@ struct CharacterView: View {
             let view = PassiveView()
             view.backgroundColor = .clear
             view.antialiasingMode = .multisampling4X
-            view.preferredFramesPerSecond = 30
+            view.preferredFramesPerSecond = 120 // or whatever the screen can do
             return view
         }
 
         func updateNSView(_ view: PassiveView, context: Context) {
             let state = context.coordinator
-            // Built the first time it is seen, so that starting Boop stays quick.
-            guard isVisible || state.character != nil else { return }
-            let character = state.character ?? CharacterScene()
-            if state.character == nil {
-                state.character = character
-                view.scene = character.scene
-                view.pointOfView = character.camera
+            // Built once Boop has started, and before anyone looks, so opening the page doesn't wait for it.
+            if isVisible {
+                build(in: view, state)
+            } else if state.character == nil, state.warmUp == nil {
+                state.warmUp = Task { [weak view] in
+                    try? await Task.sleep(nanoseconds: 2_000_000_000)
+                    guard let view, !Task.isCancelled else { return }
+                    build(in: view, state)
+                }
             }
+            guard let character = state.character else { return }
             if state.pose != pose {
-                character.take(pose, animated: state.pose != nil && !isStill)
+                if isStill || !isVisible { character.show(pose) } else { character.take(pose) }
                 state.pose = pose
             }
-            let isLively = isVisible && !isStill
-            if state.livened?.0 != isLively || state.livened?.1 != pose.mood {
-                character.liven(isLively, mood: pose.mood)
-                state.livened = (isLively, pose.mood)
-            }
-            view.isPlaying = isLively
-            view.rendersContinuously = isLively
+            view.isPlaying = isVisible && !isStill
+            view.rendersContinuously = isVisible && !isStill
         }
+
+        @MainActor private func build(in view: PassiveView, _ state: Coordinator) {
+            guard state.character == nil else { return }
+            let character = CharacterScene()
+            character.show(pose)
+            state.character = character
+            state.pose = pose
+            view.scene = character.scene
+            view.pointOfView = character.camera
+            view.delegate = character.puppet
+            view.prepare([character.scene], completionHandler: nil)
+        }
+
+        static func dismantleNSView(_ view: PassiveView, coordinator: Coordinator) {
+            coordinator.warmUp?.cancel()
+            view.delegate = nil
+        }
+    }
+}
+
+/// Boop gives way as soon as it is pressed, not only once the click is over.
+struct SquishStyle: ButtonStyle {
+    let face: FaceModel
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .onChange(of: configuration.isPressed) { face.isPressed = $0 }
+            .onDisappear { face.isPressed = false }
     }
 }

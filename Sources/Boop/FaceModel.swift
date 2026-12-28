@@ -9,10 +9,12 @@ final class FaceModel: ObservableObject {
     @Published private(set) var isBlinking = false
     @Published private(set) var isHopping = false
     @Published private(set) var isTilted = false
+    @Published var isPressed = false
     @Published private(set) var boops = Settings.boops
 
     private var feelings = Feelings(now: Date())
     private var bedtime: Timer?
+    private let pop = NSSound(named: "Pop") // kept, so a boop doesn't wait for the disk
     private var blinking: Task<Void, Never>?
 
     func start() {
@@ -83,10 +85,9 @@ final class FaceModel: ObservableObject {
         boops += 1
         Settings.boops = boops
         NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now)
-        if let sound = NSSound(named: "Pop") {
-            sound.volume = 0.25
-            sound.play()
-        }
+        pop?.stop()
+        pop?.volume = 0.25
+        pop?.play()
         refresh(again: 0.75)
     }
 

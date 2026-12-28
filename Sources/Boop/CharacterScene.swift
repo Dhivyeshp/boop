@@ -16,6 +16,7 @@ final class CharacterScene {
     private var arms: [SCNNode] = []
     private var smile = SCNNode()
     private var openMouth = SCNNode()
+    private(set) var puppet: Puppet!
 
     init() {
         scene.background.contents = NSColor.clear
@@ -29,6 +30,8 @@ final class CharacterScene {
         scene.rootNode.addChildNode(camera)
         scene.rootNode.addChildNode(body)
         build()
+        puppet = makePuppet()
+        puppet.settle()
     }
 
     var camera: SCNNode? { scene.rootNode.childNode(withName: "camera", recursively: false) }
@@ -156,7 +159,7 @@ final class CharacterScene {
                 node.light?.castsShadow = true
                 node.light?.shadowMode = .deferred
                 node.light?.shadowRadius = 9
-                node.light?.shadowSampleCount = 32
+                node.light?.shadowSampleCount = 16
                 node.light?.shadowBias = 6
                 node.light?.shadowMapSize = CGSize(width: 1024, height: 1024)
                 node.light?.shadowColor = NSColor.black.withAlphaComponent(0.4)
@@ -172,65 +175,82 @@ final class CharacterScene {
 
     // MARK: Acting
 
-    struct Pose: Equatable {
-        var mood = Mood.awake
-        var gaze = CGPoint.zero
-        var isBlinking = false
-        var isHopping = false
-        var isTilted = false
+    /// Goes to a pose by itself, frame by frame, while a view is playing.
+    func take(_ pose: CharacterPose) { puppet.take(pose) }
+
+    /// Shows a pose at once.
+    func show(_ pose: CharacterPose) {
+        puppet.take(pose)
+        puppet.settle()
     }
 
-    func take(_ pose: Pose, animated: Bool) {
-        SCNTransaction.begin()
-        SCNTransaction.animationDuration = !animated ? 0 : pose.isBlinking ? 0.06 : pose.isHopping ? 0.14 : 0.3
-        SCNTransaction.animationTimingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
-        let mood = pose.mood
-        let isSmiling = [.happy, .proud, .grooving, .booped].contains(mood), isSleepy = [.asleep, .yawning].contains(mood)
-        openEyes.forEach {
-            $0.isHidden = isSmiling || isSleepy
-            $0.scale = SCNVector3(1, pose.isBlinking ? 0.08 : mood == .tired ? 0.5 : 1, 1)
+    #if DEBUG
+    func advance(by seconds: Double) { puppet.advance(by: seconds) }
+    #endif
+
+    private func makePuppet() -> Puppet {
+        Puppet { [body, blob, face, antenna, openEyes, happyEyes, sleepyEyes, arms, smile, openMouth] motion in
+            for (nodes, kind) in [(openEyes, CharacterMotion.Eyes.open), (happyEyes, .happy), (sleepyEyes, .sleepy)] {
+                for node in nodes {
+                    node.isHidden = motion.eyes != kind
+                    node.scale = SCNVector3(1, max(motion.openness, 0.03), 1)
+                }
+            }
+            let size = max(motion.mouthSize, 0.03), yawn = motion.yawn.value
+            openMouth.isHidden = !motion.isMouthOpen
+            openMouth.scale = SCNVector3((0.85 + 0.25 * yawn) * size, (1 + 0.5 * yawn) * size, 0.35)
+            smile.isHidden = motion.isMouthOpen
+            // Never quite flat, because that has no normals to light.
+            let curve = motion.smileHeight.value * size
+            smile.scale = SCNVector3(motion.smileWidth.value * size, abs(curve) < 0.02 ? 0.02 : curve, 1)
+            // The body is round, so turning the face slides it over the surface.
+            face.eulerAngles.y = CGFloat(motion.gazeX.value * 0.3)
+            face.position.y = CGFloat(motion.gazeY.value * 0.07)
+            blob.eulerAngles.z = CGFloat(motion.lean.value)
+            // Keeps its volume, so it bulges as it is pressed flat.
+            let wide = 1 / motion.squash.value.squareRoot()
+            blob.scale = SCNVector3(wide, motion.squash.value, wide)
+            antenna.eulerAngles.z = CGFloat(motion.antenna.value)
+            body.scale = SCNVector3(1 - motion.swell, 1 + motion.swell, 1 - motion.swell)
+            body.eulerAngles.z = CGFloat(motion.sway)
+            body.position.y = CGFloat(motion.height)
+            for (index, arm) in arms.enumerated() { arm.eulerAngles.x = CGFloat(-motion.tap(paw: index)) }
         }
-        happyEyes.forEach { $0.isHidden = !isSmiling }
-        sleepyEyes.forEach { $0.isHidden = !isSleepy }
-        openMouth.isHidden = ![.yawning, .booped, .grooving].contains(mood)
-        openMouth.scale = mood == .yawning ? SCNVector3(1.1, 1.5, 0.35) : SCNVector3(0.85, 1, 0.35)
-        smile.isHidden = !openMouth.isHidden
-        smile.scale = SCNVector3(mood == .proud ? 1.45 : 1, mood == .tired ? -1 : mood == .proud ? 1.4 : 1, 1)
-        // The body is round, so turning the face slides it over the surface.
-        let looks = !isSleepy && mood != .booped
-        face.eulerAngles.y = looks ? pose.gaze.x * 0.3 : 0
-        face.position.y = looks ? pose.gaze.y * 0.07 : isSleepy ? -0.06 : 0
-        blob.eulerAngles.z = pose.isTilted ? -0.14 : mood == .asleep ? 0.08 : 0
-        blob.scale = mood == .booped ? SCNVector3(1.12, 0.78, 1.12) : pose.isHopping ? SCNVector3(0.95, 1.07, 0.95) : SCNVector3(1, 1, 1)
-        antenna.eulerAngles.z = mood == .tired || isSleepy ? -0.9 : pose.isTilted ? 0.35 : 0
-        body.position.y = pose.isHopping ? 0.2 : 0
-        SCNTransaction.commit()
     }
 
-    /// Breathing and typing, or dancing. Stops where it is when not `on`.
-    func liven(_ on: Bool, mood: Mood) {
-        for node in arms + [body] { node.removeAllActions() }
-        body.eulerAngles.z = 0
-        body.scale = SCNVector3(1, 1, 1)
-        guard on else { return }
-        let breath = mood == .asleep ? 2.2 : 1.5
-        let breathe = SCNAction.customAction(duration: breath * 2) { node, time in
-            let swell = 0.012 * sin(time / CGFloat(breath) * CGFloat.pi)
-            node.scale = SCNVector3(1 - swell, 1 + swell, 1 - swell)
+    /// Asks the motion for every frame, on the thread that draws, so a busy app can't make Boop stutter.
+    final class Puppet: NSObject, SCNSceneRendererDelegate {
+        private var motion = CharacterMotion()
+        private var last: TimeInterval?
+        private let lock = NSLock()
+        private let draw: (CharacterMotion) -> Void
+
+        init(draw: @escaping (CharacterMotion) -> Void) { self.draw = draw }
+
+        func take(_ pose: CharacterPose) {
+            lock.lock()
+            defer { lock.unlock() }
+            motion.take(pose)
         }
-        body.runAction(.repeatForever(breathe))
-        if mood == .grooving {
-            let sway = SCNAction.customAction(duration: 2.2) { node, time in
-                node.eulerAngles.z = 0.09 * sin(time / 2.2 * 2 * CGFloat.pi)
-                node.position.y = 0.07 * abs(sin(time / 2.2 * 4 * CGFloat.pi))
-            }
-            body.runAction(.repeatForever(sway))
-        } else if mood == .awake || mood == .tired {
-            for (index, arm) in arms.enumerated() {
-                let tap = SCNAction.sequence([.rotateTo(x: -0.05, y: 0, z: 0, duration: 0.09), .rotateTo(x: 0, y: 0, z: 0, duration: 0.09)])
-                // Bursts of typing with a pause to think.
-                arm.runAction(.repeatForever(.sequence([.wait(duration: 0.1 * Double(index)), .repeat(tap, count: 7), .wait(duration: 1.6, withRange: 1)])))
-            }
+
+        func settle() { change { $0.settle() } }
+        func advance(by seconds: Double) { change { $0.advance(by: seconds) } }
+
+        func renderer(_ renderer: SCNSceneRenderer, updateAtTime time: TimeInterval) {
+            let passed = time - (last ?? time)
+            last = time
+            advance(by: passed)
+        }
+
+        private func change(_ body: (inout CharacterMotion) -> Void) {
+            lock.lock()
+            body(&motion)
+            let now = motion
+            lock.unlock()
+            SCNTransaction.begin()
+            SCNTransaction.disableActions = true
+            draw(now)
+            SCNTransaction.commit()
         }
     }
 
