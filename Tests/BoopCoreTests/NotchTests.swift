@@ -54,8 +54,29 @@ final class NotchTests: XCTestCase {
         XCTAssertEqual(arbiter.current(at: now.addingTimeInterval(3)), .none)
     }
 
+    func testDownloadsCoverMusicButNotATimer() {
+        var arbiter = ActivityArbiter()
+        arbiter.isMusicPlaying = true
+        arbiter.download = .download(name: "film.mp4", size: "3 MB")
+        XCTAssertEqual(arbiter.current(at: now), .download(name: "film.mp4", size: "3 MB"))
+        arbiter.hasTimer = true
+        XCTAssertEqual(arbiter.current(at: now), .timer)
+    }
+
+    func testLongMessagesStillFit() {
+        let text = String(repeating: "a", count: 300)
+        XCTAssertLessThan(macBook.closedSize(for: .notice(symbol: "bell", text: text)).width, NotchGeometry.windowSize.width - 20)
+    }
+
+    func testChargeDetail() {
+        XCTAssertEqual(ChargeDetail.text(watts: 96, minutes: 65), "96 W, 1 h 5 min")
+        XCTAssertEqual(ChargeDetail.text(watts: nil, minutes: 40), "40 min")
+        XCTAssertEqual(ChargeDetail.text(watts: 0, minutes: 120), "2 h")
+        XCTAssertNil(ChargeDetail.text(watts: nil, minutes: -1))
+    }
+
     func testEveryOpenSizeFitsTheWindow() {
-        let largest = NotchGeometry.openSize(hasEvent: true)
+        let largest = NotchGeometry.openSize(.large, hasEvent: true)
         XCTAssertLessThan(largest.width, NotchGeometry.windowSize.width)
         XCTAssertLessThan(largest.height, NotchGeometry.windowSize.height)
     }

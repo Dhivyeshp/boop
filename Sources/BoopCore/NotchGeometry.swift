@@ -7,11 +7,18 @@ import Foundation
 /// Coordinates are AppKit's: the origin is at the bottom left.
 public struct NotchGeometry: Equatable, Sendable {
     /// The window is always this big: the open notch, with room for the flares and the bounce.
-    public static let windowSize = CGSize(width: 576, height: 210)
+    public static let windowSize = CGSize(width: 660, height: 236)
+
+    public enum Size: String, CaseIterable, Sendable {
+        case compact, regular, large
+
+        var width: CGFloat { self == .compact ? 512 : self == .regular ? 544 : 620 }
+        var height: CGFloat { self == .large ? 182 : 158 }
+    }
 
     /// - Parameter hasEvent: whether there is a line for the next event at the bottom
-    public static func openSize(hasEvent: Bool = false) -> CGSize {
-        CGSize(width: windowSize.width - 32, height: 158 + (hasEvent ? 30 : 0))
+    public static func openSize(_ size: Size = .regular, hasEvent: Bool = false) -> CGSize {
+        CGSize(width: size.width, height: size.height + (hasEvent ? 30 : 0))
     }
 
     public let screen: CGRect

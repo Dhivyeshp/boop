@@ -10,21 +10,47 @@ public enum Activity: Equatable, Sendable {
     case timerDone
     /// An event is about to start, or just did.
     case event
-    case charging(percent: Int)
+    /// `detail` is how fast and how long, when that is known.
+    case charging(percent: Int, detail: String? = nil)
     case lowBattery(percent: Int)
     case volume(level: Double, muted: Bool)
     case brightness(level: Double)
     case headphones(name: String)
+    /// The title of a song that just started.
+    case songTitle(String)
+    /// A file on its way to the Downloads folder, with how much has arrived.
+    case download(name: String, size: String)
+    /// Any short message with a symbol: gone offline, time for a break, something from a script.
+    case notice(symbol: String, text: String)
 
     /// Space needed on each side of the notch.
     public var wingWidth: CGFloat {
         switch self {
         case .none: return 0
         case .music, .face: return 38
-        case .charging, .lowBattery, .timer, .timerDone, .event: return 58
+        case let .charging(_, detail): return detail == nil ? 58 : 140
+        case .lowBattery, .timer, .timerDone, .event: return 58
         case .volume, .brightness: return 84
         case .headphones: return 110
+        case let .songTitle(text), let .notice(_, text): return Self.width(for: text)
+        case .download: return 96
         }
+    }
+
+    /// Both sides are equally wide, so long texts are cut off rather than reaching far into the menu bar.
+    static func width(for text: String) -> CGFloat { min(max(CGFloat(text.count) * 6.6 + 22, 58), 170) }
+}
+
+public enum ChargeDetail {
+    /// "96 W, 1 h 5 min"; nil if neither is known.
+    public static func text(watts: Int?, minutes: Int?) -> String? {
+        let power = watts.flatMap { $0 > 0 ? "\($0) W" : nil }
+        let time = minutes.flatMap { minutes -> String? in
+            guard minutes > 0, minutes < 1_440 else { return nil }
+            return minutes < 60 ? "\(minutes) min" : minutes % 60 == 0 ? "\(minutes / 60) h" : "\(minutes / 60) h \(minutes % 60) min"
+        }
+        let parts = [power, time].compactMap { $0 }
+        return parts.isEmpty ? nil : parts.joined(separator: ", ")
     }
 }
 
@@ -57,6 +83,7 @@ public struct ActivityArbiter: Sendable {
     public var hasTimer = false
     public var hasFace = false
     public var eventStart: Date?
+    public var download: Activity?
     private var transient: Activity?
     private var expires = Date.distantPast
 
@@ -71,6 +98,7 @@ public struct ActivityArbiter: Sendable {
         if let transient, now < expires { return transient }
         if hasTimer { return .timer }
         if let eventStart, HeadsUp.isDue(for: eventStart, at: now) { return .event }
+        if let download { return download }
         if isMusicPlaying { return .music }
         return hasFace ? .face : .none
     }

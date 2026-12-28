@@ -174,6 +174,9 @@ private struct ClosedView: View {
         case .volume: return 8
         case .brightness: return 9
         case .headphones: return 10
+        case .songTitle: return 11
+        case .download: return 12
+        case .notice: return 13
         }
     }
 
@@ -190,6 +193,9 @@ private struct ClosedView: View {
         case let .volume(level, muted): Image(systemName: Self.speaker(level, muted))
         case let .brightness(level): Image(systemName: "sun.max.fill").rotationEffect(.degrees(level * 90)).scaleEffect(0.85 + level * 0.25)
         case .headphones: Image(systemName: "headphones").modifier(Ringing())
+        case .songTitle: ArtworkView(image: music.artwork, radius: 5).frame(width: 22, height: 22)
+        case .download: Image(systemName: "arrow.down.circle.fill")
+        case let .notice(symbol, _): Image(systemName: symbol).modifier(Ringing())
         }
     }
 
@@ -200,7 +206,12 @@ private struct ClosedView: View {
         case .music:
             // Boop dances in place of the bars.
             if showsFace { FaceView(face: face, size: 18, color: music.tint) } else { EqualizerView(tint: music.tint, power: face.power) }
-        case let .charging(percent): BatteryGauge(percent: percent, color: .green)
+        case let .charging(percent, detail):
+            HStack(spacing: 7) {
+                BatteryGauge(percent: percent, color: .green)
+                if let detail { Text(detail).font(.system(size: 11, weight: .medium)).monospacedDigit().lineLimit(1) }
+            }
+            .padding(.horizontal, 6)
         case .timer: if let countdown { CountdownLabel(countdown: countdown) }
         case .timerDone: Text("Done")
         case .event:
@@ -212,8 +223,15 @@ private struct ClosedView: View {
         case let .lowBattery(percent): BatteryGauge(percent: percent, color: .red)
         case let .volume(level, muted): bar(muted ? 0 : level)
         case let .brightness(level): bar(level)
-        case let .headphones(name): Text(name).font(.system(size: 11, weight: .medium)).lineLimit(1).padding(.horizontal, 8)
+        case let .headphones(name): words(name)
+        case let .songTitle(title): words(title)
+        case let .download(_, size): words(size).monospacedDigit()
+        case let .notice(_, text): words(text)
         }
+    }
+
+    private func words(_ text: String) -> some View {
+        Text(text).font(.system(size: 11, weight: .medium)).lineLimit(1).padding(.horizontal, 8)
     }
 
     private func bar(_ level: Double) -> some View {
