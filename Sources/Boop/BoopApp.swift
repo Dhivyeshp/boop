@@ -1,4 +1,5 @@
 import AppKit
+import BoopCore
 
 @main
 struct BoopApp {
