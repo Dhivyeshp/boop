@@ -399,7 +399,7 @@ private struct DropHint: View {
 private extension ExpandedView {
     @ViewBuilder func content(of page: Page) -> some View {
         switch page {
-        case .music: PlayerView(music: music, isVisible: model.isExpanded && model.page == .music)
+        case .music: PlayerView(music: music, sound: model.volumeMonitor, isVisible: model.isExpanded && model.page == .music)
         case .timer: TimerView(model: model)
         case .clips: ClipsView(clipboard: clipboard) { model.setKeepsClips(true) }
         case .notes: NotesView(notes: model.notes)
@@ -445,105 +445,5 @@ private struct EventRow: View {
             .foregroundStyle(.secondary)
         }
         .frame(height: 22)
-    }
-}
-
-private struct ArtworkView: View {
-    let image: NSImage?
-    let radius: CGFloat
-
-    var body: some View {
-        // The picture is an overlay so that a wide cover is cropped instead of pushing its neighbors.
-        Color.white.opacity(0.12).overlay {
-            if let image {
-                Image(nsImage: image).resizable().scaledToFill()
-            } else {
-                Image(systemName: "music.note").foregroundStyle(.secondary)
-            }
-        }
-        .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
-    }
-}
-
-private struct PlayerView: View {
-    @ObservedObject var music: MusicMonitor
-    let isVisible: Bool
-
-    var body: some View {
-        if let song = music.song {
-            HStack(spacing: 14) {
-                ArtworkView(image: music.artwork, radius: 12)
-                    .frame(width: 88, height: 88)
-                    .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(.white.opacity(0.12)))
-                    // The cover sinks back a little while paused.
-                    .scaleEffect(song.isPlaying ? 1 : 0.92)
-                    .opacity(song.isPlaying ? 1 : 0.7)
-                    .animation(.spring(response: 0.4, dampingFraction: 0.7), value: song.isPlaying)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(song.title).font(.system(size: 13, weight: .semibold)).lineLimit(1)
-                    Text(song.artist).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1)
-                    ProgressBar(song: song, tint: music.tint, isVisible: isVisible) { music.seek(to: $0) }.id(song.trackID)
-                    HStack(spacing: 14) {
-                        button("backward.fill", "Previous", music.previous).buttonStyle(RoundButtonStyle())
-                        button(song.isPlaying ? "pause.fill" : "play.fill", "Play or pause", music.playPause)
-                            .buttonStyle(RoundButtonStyle(size: 34, isProminent: true))
-                        button("forward.fill", "Next", music.next).buttonStyle(RoundButtonStyle())
-                    }
-                    .frame(maxWidth: .infinity)
-                }
-            }
-        } else {
-            VStack(spacing: 6) {
-                Image(systemName: "music.note").font(.system(size: 22))
-                Text("Play something in Music or Spotify").font(.system(size: 11)).multilineTextAlignment(.center)
-            }
-            .foregroundStyle(.secondary)
-        }
-    }
-
-    private func button(_ symbol: String, _ label: String, _ action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: symbol).font(.system(size: 14, weight: .semibold))
-        }
-        .accessibilityLabel(label)
-    }
-}
-
-private struct ProgressBar: View {
-    let song: NowPlaying
-    let tint: Color
-    let isVisible: Bool
-    let seek: (TimeInterval) -> Void
-    @State private var dragged: Double?
-
-    var body: some View {
-        TimelineView(.periodic(from: .now, by: 1)) { timeline in
-            let elapsed = dragged.map { $0 * song.duration } ?? song.elapsed(at: timeline.date)
-            let fraction = song.duration > 0 ? elapsed / song.duration : 0
-            HStack(spacing: 6) {
-                Text(NowPlaying.clock(elapsed))
-                GeometryReader { proxy in
-                    ZStack(alignment: .leading) {
-                        Capsule().fill(.white.opacity(0.2))
-                        Capsule().fill(tint).frame(width: proxy.size.width * fraction)
-                            // Glides between the once-a-second updates, but only while someone can see it.
-                            .animation(dragged == nil && isVisible ? .linear(duration: 1) : nil, value: fraction)
-                    }
-                    .frame(height: 4)
-                    .frame(maxHeight: .infinity)
-                    .contentShape(Rectangle())
-                    .gesture(DragGesture(minimumDistance: 0)
-                        .onChanged { dragged = min(max($0.location.x / proxy.size.width, 0), 1) }
-                        .onEnded { _ in
-                            if let dragged, song.duration > 0 { seek(dragged * song.duration) }
-                            dragged = nil
-                        })
-                }
-                .frame(height: 14)
-                Text(NowPlaying.clock(song.duration))
-            }
-            .font(.system(size: 9, weight: .medium).monospacedDigit())
-            .foregroundStyle(.secondary)
-        }
     }
 }

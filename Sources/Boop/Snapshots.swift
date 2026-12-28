@@ -8,7 +8,7 @@ import SwiftUI
 enum Snapshots {
     static func write(to folder: URL) {
         let now = Date()
-        let song = NowPlaying(player: .music, scriptOutput: "playing\nSong Title\nSome Artist\nAlbum\n214\n83", now: now)
+        let song = NowPlaying(player: .music, scriptOutput: "playing\nSong Title\nSome Artist\nAlbum\n214\n83\ntrue\noff\ntrue", now: now)
         let event = UpcomingEvent(title: "Team catch-up", start: now.addingTimeInterval(700),
                                   end: now.addingTimeInterval(2_500), isAllDay: false)
         let cover = NSImage(data: samplePicture())
@@ -87,6 +87,37 @@ enum Snapshots {
         dropping.isDropTarget = true
         save(dropping, as: "clips-drop", in: folder)
         saveMotion(.sample(activity: .music, song: song, artwork: cover), in: folder)
+    }
+
+    /// Checks what can be checked without playing a song: the scripts against the installed players, and this Mac's own sound output.
+    private static func tryMusic() {
+        for player in Player.allCases where NSWorkspace.shared.urlForApplication(withBundleIdentifier: player.bundleID) != nil {
+            var commands = ["playpause", "next track", "set player position to 5"]
+            commands += [true, false].flatMap { [player.shuffleCommand($0), player.favoriteCommand($0)].compactMap { $0 } }
+            commands += [RepeatMode.off, .all, .one].map(player.repeatCommand)
+            let scripts = [player.stateScript] + commands.map { "tell application \"\(player.rawValue)\"\n\($0)\nend tell" }
+            let broken = scripts.filter { script in
+                let process = Process()
+                process.executableURL = URL(fileURLWithPath: "/usr/bin/osacompile")
+                process.arguments = ["-o", NSTemporaryDirectory() + "boop-check.scpt", "-e", script]
+                guard (try? process.run()) != nil else { return true }
+                process.waitUntilExit()
+                return process.terminationStatus != 0
+            }
+            print("Music test: \(player.rawValue) understands \(scripts.count - broken.count) of \(scripts.count) scripts")
+            broken.forEach { print("Broken: \($0)") }
+        }
+        let sound = VolumeMonitor()
+        sound.start()
+        print("Music test: outputs \(sound.outputs.map(\.name)), using \(sound.output?.name ?? "none")")
+        if let before = sound.level {
+            sound.set(level: 0.25)
+            print("Music test: volume set to \(sound.level ?? -1)")
+            sound.set(level: before)
+        } else {
+            print("Music test: this output has no volume")
+        }
+        fflush(stdout)
     }
 
     /// Types two notes, deletes one, undoes that, and reads back what is on disk.
@@ -188,7 +219,7 @@ enum Snapshots {
     /// real screen to be judged, because the blur is made by the window server.
     static func demo(page: Page) {
         let now = Date()
-        let song = NowPlaying(player: .music, scriptOutput: "playing\nSong Title\nSome Artist\nAlbum\n214\n83", now: now)
+        let song = NowPlaying(player: .music, scriptOutput: "playing\nSong Title\nSome Artist\nAlbum\n214\n83\ntrue\noff\ntrue", now: now)
         let model = NotchModel.sample(song: song, artwork: NSImage(data: samplePicture()))
         model.face.setSample(.awake)
         model.clipboard.setSample([.text("Remember to bring the charger on Friday"), .text("https://example.com/page"), .image(samplePicture())])
@@ -211,6 +242,7 @@ enum Snapshots {
         panel.orderFrontRegardless()
         print("Reduce Transparency: \(NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency)")
         fflush(stdout)
+        if page == .music { tryMusic() }
         if page == .chat { tryChat(model, in: panel) }
         if page == .notes { tryNotes(model, in: panel) }
         NSApplication.shared.run()

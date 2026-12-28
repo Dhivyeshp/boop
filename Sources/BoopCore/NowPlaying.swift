@@ -29,6 +29,10 @@ public enum Player: String, CaseIterable, Sendable {
             end try
             try
                 set liked to favorited of t as text
+            on error -- its name before macOS 14
+                try
+                    set liked to loved of t as text
+                end try
             end try
             """ : """
             try
@@ -53,7 +57,14 @@ public enum Player: String, CaseIterable, Sendable {
 
     /// Only Music lets other apps do this.
     public func favoriteCommand(_ on: Bool) -> String? {
-        self == .music ? "set favorited of current track to \(on)" : nil
+        guard self == .music else { return nil }
+        return """
+        try
+            set favorited of current track to \(on)
+        on error
+            set loved of current track to \(on)
+        end try
+        """
     }
 }
 

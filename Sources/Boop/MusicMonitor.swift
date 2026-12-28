@@ -42,6 +42,9 @@ final class MusicMonitor: ObservableObject {
     var onChange: ((NowPlaying?) -> Void)?
 
     private var artworkTrackID: String?
+    /// Commands go out one after another, so quick clicks arrive in order.
+    private var sending: Task<Void, Never>?
+    private var sent = 0
 
     func start() {
         for player in Player.allCases {
@@ -72,14 +75,18 @@ final class MusicMonitor: ObservableObject {
         }
         // Pausing one player shouldn't hide the other one that is playing.
         if let song, song.player != player, song.isPlaying, !new.isPlaying { return }
-        update(new)
+        var filled = new
+        filled.keepExtras(of: song)
+        update(filled)
         Task { await refresh(player) }
     }
 
     private func refresh(_ player: Player) async {
+        let sentBefore = sent
         // Asking a player that isn't running would launch it.
         guard isRunning(player), let output = await AppleScript.run(player.stateScript),
-              let new = NowPlaying(player: player, scriptOutput: output, now: Date()) else { return }
+              let new = NowPlaying(player: player, scriptOutput: output, now: Date()),
+              sent == sentBefore else { return } // an answer from before the last click would undo it
         if let song, song.player != player, song.isPlaying { return }
         update(new)
         await loadArtwork(for: new)
@@ -146,11 +153,43 @@ final class MusicMonitor: ObservableObject {
         send("set player position to \(Int(seconds))")
     }
 
+    func toggleShuffle() {
+        guard let player = song?.player, let isOn = song?.isShuffling else { return }
+        song?.isShuffling = !isOn
+        send(player.shuffleCommand(!isOn))
+    }
+
+    func nextRepeatMode() {
+        guard let player = song?.player, let mode = song?.repeatMode?.next(for: player) else { return }
+        song?.repeatMode = mode
+        send(player.repeatCommand(mode))
+    }
+
+    func toggleFavorite() {
+        guard let player = song?.player, let isOn = song?.isFavorite, let command = player.favoriteCommand(!isOn) else { return }
+        song?.isFavorite = !isOn
+        send(command)
+    }
+
+    func openPlayer() {
+        guard let id = song?.player.bundleID, let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) else { return }
+        NSWorkspace.shared.openApplication(at: app, configuration: NSWorkspace.OpenConfiguration())
+    }
+
+    /// Players don't announce it when shuffle or repeat is changed in their own window.
+    func catchUp() {
+        guard let player = song?.player else { return }
+        Task { await refresh(player) }
+    }
+
     private func send(_ command: String) {
         guard let player = song?.player, isRunning(player) else { return }
-        Task {
-            _ = await AppleScript.run("tell application \"\(player.rawValue)\" to \(command)")
-            await refresh(player)
+        sent += 1
+        let mine = sent, before = sending
+        sending = Task {
+            await before?.value
+            _ = await AppleScript.run("tell application \"\(player.rawValue)\"\n\(command)\nend tell")
+            if sent == mine { await refresh(player) }
         }
     }
 }

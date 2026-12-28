@@ -22,6 +22,7 @@ final class NotchModel: ObservableObject {
             guard isExpanded != oldValue else { return }
             if isExpanded {
                 calendar.refresh()
+                if page == .music { music.catchUp() }
             } else {
                 // Checking files can stall on a sleeping disk, so not while opening.
                 Task { [weak self] in
@@ -31,7 +32,9 @@ final class NotchModel: ObservableObject {
             }
         }
     }
-    @Published var page: Page = .music
+    @Published var page: Page = .music {
+        didSet { if page == .music, page != oldValue, isExpanded { music.catchUp() } }
+    }
     @Published var isDropTarget = false
     @Published private(set) var activity: Activity = .none
     @Published private(set) var battery: BatteryState?
@@ -45,7 +48,7 @@ final class NotchModel: ObservableObject {
     let keepAwake = KeepAwake()
     let notes = NotesModel()
     private let batteryMonitor = BatteryMonitor()
-    private let volumeMonitor = VolumeMonitor()
+    let volumeMonitor = VolumeMonitor()
     private let calendar = CalendarMonitor()
     private let brightness = BrightnessControl()
     private let levelKeys = LevelKeys()
@@ -247,6 +250,7 @@ final class NotchModel: ObservableObject {
         model.countdown = countdown
         model.battery = BatteryState(percent: 82, isPluggedIn: false)
         model.music.setSample(song, artwork: artwork)
+        model.volumeMonitor.setSample([("MacBook Speakers", "laptopcomputer"), ("AirPods Pro", "headphones")], level: 0.6)
         return model
     }
     #endif
