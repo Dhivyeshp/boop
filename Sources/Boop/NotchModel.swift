@@ -55,6 +55,7 @@ final class NotchModel: ObservableObject {
         didSet {
             guard isExpanded != oldValue else { return }
             if isExpanded {
+                time.noticed()
                 calendar.refresh()
                 if page == .music { music.catchUp() }
             } else {
@@ -69,8 +70,8 @@ final class NotchModel: ObservableObject {
     @Published var page: Page = .music {
         didSet { if page == .music, page != oldValue, isExpanded { music.catchUp() } }
     }
-    @Published var isDropTarget = false
     @Published private(set) var pages = Page.order
+    @Published var isDropTarget = false
     @Published private(set) var activity: Activity = .none
     @Published private(set) var battery: BatteryState?
     @Published private(set) var event: UpcomingEvent?
@@ -82,11 +83,11 @@ final class NotchModel: ObservableObject {
     let chat = ChatModel()
     let keepAwake = KeepAwake()
     let notes = NotesModel()
-    private let batteryMonitor = BatteryMonitor()
     let time = TimeModel()
     let tools = ToolsModel()
     let alerts = Alerts()
     let updater = Updater()
+    private let batteryMonitor = BatteryMonitor()
     let volumeMonitor = VolumeMonitor()
     let calendar = CalendarMonitor()
     private let brightness = BrightnessControl()
@@ -103,8 +104,8 @@ final class NotchModel: ObservableObject {
 
     func start() {
         music.onChange = { [weak self] song in
-            self?.arbiter.isMusicPlaying = song?.isPlaying ?? false
             self?.peek(at: song)
+            self?.arbiter.isMusicPlaying = song?.isPlaying ?? false
             self?.face.setMusic(playing: song?.isPlaying ?? false)
             self?.refreshActivity()
         }
@@ -131,9 +132,6 @@ final class NotchModel: ObservableObject {
             self.event = event
             self.watchEvent()
         }
-        levelKeys.onKey = { [weak self] key, fine in self?.pressed(key, fine: fine) ?? false }
-
-        powerWatch = face.$power.sink { [weak self] in self?.clipboard.setInterval($0.clipboardInterval) }
         tools.say = { [weak self] in self?.flash(.notice(symbol: $0, text: $1), for: 4) }
         alerts.say = tools.say
         updater.onFind = { [weak self] in self?.flash(.notice(symbol: "sparkles", text: "Boop \($0.version) is out"), for: 6) }
@@ -164,6 +162,7 @@ final class NotchModel: ObservableObject {
         if Settings.keepsClips { clipboard.start() }
         if Settings.replacesPopUps { levelKeys.start(askForPermission: false) }
         if Settings.showsNextEvent { Task { _ = await calendar.start() } }
+        if Settings.showsTasks { Task { _ = await calendar.startTasks() } }
     }
 
     /// Asking a player what is on makes macOS ask for permission, so on the first launch that waits for the end of the tour.
@@ -172,13 +171,13 @@ final class NotchModel: ObservableObject {
         Settings.hasSeenWelcome = true
         music.start()
     }
+
     /// Says what the song is called when it changes.
     private func peek(at song: NowPlaying?) {
         defer { peeked = song?.trackID ?? peeked }
         guard Settings.peeksAtSongs, !isExpanded, let song, song.isPlaying, let peeked, peeked != song.trackID, !song.title.isEmpty else { return }
         flash(.songTitle(song.title), for: 3)
     }
-
 
     private func pressed(_ key: MediaKey, fine: Bool) -> Bool {
         switch key {
@@ -192,7 +191,6 @@ final class NotchModel: ObservableObject {
     }
 
     var openSize: CGSize { NotchGeometry.openSize(Settings.size, hasEvent: event != nil) }
-        if Settings.showsTasks { Task { _ = await calendar.startTasks() } }
 
     /// Changes the order of the pages, or which of them there are.
     func arrangePages(_ change: (inout PageOrder) -> Void) {
@@ -260,13 +258,6 @@ final class NotchModel: ObservableObject {
         if on { levelKeys.start(askForPermission: true) } else { levelKeys.stop() }
     }
 
-    func setShowsFace(_ on: Bool) {
-        Settings.showsFace = on
-        showsFace = on
-        updateFace()
-    }
-
-    /// Without a real notch, the face would sit on top of the menu bar all day.
     /// Brings everything in line after a setting changed. Doing it twice is harmless.
     func settingsChanged() {
         objectWillChange.send()
@@ -283,9 +274,16 @@ final class NotchModel: ObservableObject {
         flash(.notice(symbol: isKnown ? notice.symbol : "bell.fill", text: notice.text), for: notice.seconds)
     }
 
-        arbiter.isQuiet = Settings.isMinimal
+    func setShowsFace(_ on: Bool) {
+        Settings.showsFace = on
+        showsFace = on
+        updateFace()
+    }
+
+    /// Without a real notch, the face would sit on top of the menu bar all day.
     private func updateFace() {
         arbiter.hasFace = showsFace && geometry.hasNotch
+        arbiter.isQuiet = Settings.isMinimal
         refreshActivity()
     }
 
@@ -303,6 +301,25 @@ final class NotchModel: ObservableObject {
         }
         Settings.showsNextEvent = await calendar.start()
         return Settings.showsNextEvent
+    }
+
+    func setShowsTasks(_ on: Bool) async -> Bool {
+        guard on else {
+            Settings.showsTasks = false
+            calendar.stopTasks()
+            return true
+        }
+        Settings.showsTasks = await calendar.startTasks()
+        return Settings.showsTasks
+    }
+
+    /// macOS asks only once, so after a refusal the way leads through its settings.
+    func askForEvents() {
+        Task { if await !setShowsNextEvent(true) { SystemPane.calendars.open() } }
+    }
+
+    func askForTasks() {
+        Task { if await !setShowsTasks(true) { SystemPane.reminders.open() } }
     }
 
     // MARK: Activity
@@ -331,30 +348,11 @@ final class NotchModel: ObservableObject {
         model.activity = activity
         model.event = event
         model.countdown = countdown
+        model.time.setSample([countdown].compactMap { $0 })
         model.battery = BatteryState(percent: 82, isPluggedIn: false)
         model.music.setSample(song, artwork: artwork)
         model.volumeMonitor.setSample([("MacBook Speakers", "laptopcomputer"), ("AirPods Pro", "headphones")], level: 0.6)
         return model
     }
     #endif
-    func setShowsTasks(_ on: Bool) async -> Bool {
-        guard on else {
-            Settings.showsTasks = false
-            calendar.stopTasks()
-            return true
-        }
-        Settings.showsTasks = await calendar.startTasks()
-        return Settings.showsTasks
-    }
-
-    /// macOS asks only once, so after a refusal the way leads through its settings.
-    func askForEvents() {
-        Task { if await !setShowsNextEvent(true) { SystemPane.calendars.open() } }
-    }
-
-    func askForTasks() {
-        Task { if await !setShowsTasks(true) { SystemPane.reminders.open() } }
-    }
-
 }
-        model.time.setSample([countdown].compactMap { $0 })

@@ -107,11 +107,11 @@ private struct Backdrop: View {
     private var edge: Double { contrast == .increased ? 1 : 0.5 }
 
     private var tint: Color {
-        switch page {
-        case .music: return music.tint.opacity(music.artwork == nil ? 0.06 : 0.2)
-        case .timer, .clips, .notes, .chat, .boop: return .white.opacity(0.07)
         if theme == .album { return music.tint.opacity(music.artwork == nil ? 0.08 : 0.42) }
         if theme == .black { return .clear }
+        switch page {
+        case .music: return music.tint.opacity(music.artwork == nil ? 0.06 : 0.2)
+        case .timer, .today, .clips, .notes, .chat, .tools, .boop: return .white.opacity(0.07)
         }
     }
 
@@ -166,6 +166,7 @@ private struct ClosedView: View {
         }
         .frame(height: notch.height)
         .font(.system(size: 12, weight: .semibold))
+        .accessibilityElement(children: .combine)
         .foregroundStyle(.white)
     }
 
@@ -359,6 +360,8 @@ private struct ExpandedView: View {
                     Label("\(battery.percent)%", systemImage: battery.isPluggedIn ? "bolt.fill" : "battery.75")
                         .foregroundStyle(battery.isPluggedIn ? Color.green : Color.secondary)
                         .monospacedDigit()
+                        .labelStyle(TightLabelStyle())
+                        .padding(.leading, 4)
                 }
             }
             .font(.system(size: 11, weight: .medium))
@@ -371,8 +374,6 @@ private struct ExpandedView: View {
                     ForEach(model.pages.visible.compactMap(Page.init), id: \.self) { page in
                         content(of: page)
                             .frame(width: proxy.size.width, height: proxy.size.height)
-                        .labelStyle(TightLabelStyle())
-                        .padding(.leading, 4)
                             .opacity(page == model.page ? 1 : 0)
                             .allowsHitTesting(page == model.page)
                             .accessibilityHidden(page != model.page)
@@ -452,6 +453,13 @@ private extension ExpandedView {
     }
 }
 
+/// The symbol right beside its text, where every point counts.
+private struct TightLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 2) { configuration.icon; configuration.title }
+    }
+}
+
 private struct EventRow: View {
     let event: UpcomingEvent
 
@@ -461,20 +469,13 @@ private struct EventRow: View {
                 Image(systemName: "calendar")
                 Text(event.title).foregroundStyle(.white).lineLimit(1)
                 Spacer(minLength: 8)
+                JoinButton(event: event, now: timeline.date)
                 Text(event.countdown(at: timeline.date) ?? event.start.formatted(date: .omitted, time: .shortened))
                     .monospacedDigit()
             }
-/// The symbol right beside its text, where every point counts.
-private struct TightLabelStyle: LabelStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        HStack(spacing: 2) { configuration.icon; configuration.title }
-    }
-}
-
             .font(.system(size: 11, weight: .medium))
             .foregroundStyle(.secondary)
         }
         .frame(height: 22)
     }
 }
-                JoinButton(event: event, now: timeline.date)

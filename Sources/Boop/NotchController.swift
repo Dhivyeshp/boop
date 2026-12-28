@@ -63,9 +63,9 @@ final class NotchController {
     private var scrollMonitor: Any?
     private var closedScrollMonitor: Any?
     private var keyMonitor: Any?
+    private var searchWatcher: AnyCancellable?
     private var pageWatcher: AnyCancellable?
     private var swipe = PageSwipe()
-    private var searchWatcher: AnyCancellable?
     private let dragBoard = NSPasteboard(name: .drag)
     private var dragCountAtPress = 0
     private var isDraggingFiles = false
@@ -154,6 +154,9 @@ final class NotchController {
 
     private func pointerChanged(_ type: NSEvent.EventType) {
         switch type {
+        case .leftMouseUp:
+            isDraggingFiles = false
+            model.face.setOffered(false)
         case .leftMouseDown:
             dragCountAtPress = dragBoard.changeCount
             isDraggingFiles = false
@@ -163,11 +166,10 @@ final class NotchController {
             guard dragBoard.changeCount != dragCountAtPress,
                   dragBoard.types?.contains(.fileURL) == true else { return }
             isDraggingFiles = true
+            let shape = model.geometry.frame(for: model.geometry.notch), pointer = NSEvent.mouseLocation
+            model.face.setOffered(model.isExpanded || hypot(pointer.x - shape.midX, pointer.y - shape.midY) < 380)
             pointerMoved()
         default:
-        case .leftMouseUp:
-            isDraggingFiles = false
-            model.face.setOffered(false)
             isDraggingFiles = false
             pointerMoved()
         }
@@ -175,11 +177,9 @@ final class NotchController {
 
     private func pointerMoved() {
         guard !model.isExpanded else { return }
+        if Settings.display == .pointer, !model.geometry.screen.insetBy(dx: -1, dy: -1).contains(NSEvent.mouseLocation) { place() }
         lookAtPointer()
         guard isOverClosed else {
-        if Settings.display == .pointer, !model.geometry.screen.insetBy(dx: -1, dy: -1).contains(NSEvent.mouseLocation) { place() }
-            let shape = model.geometry.frame(for: model.geometry.notch), pointer = NSEvent.mouseLocation
-            model.face.setOffered(model.isExpanded || hypot(pointer.x - shape.midX, pointer.y - shape.midY) < 380)
             pendingOpen?.cancel()
             pendingOpen = nil
             return
@@ -220,13 +220,6 @@ final class NotchController {
         }
     }
 
-    private func phase(of event: NSEvent) -> PageSwipe.Phase {
-        if event.phase.contains(.began) { return .began }
-        return event.phase.contains(.ended) || event.phase.contains(.cancelled) ? .ended : .changed
-    }
-
-    /// A wheel scrolls a long note or a long list of them, and turns pages everywhere else.
-    private func isOverTallText(_ event: NSEvent) -> Bool {
     /// A swipe across the closed notch skips songs, before it has had time to open.
     private func scrolledClosed(_ event: NSEvent) {
         guard Settings.swipesSongs, !model.isExpanded, isOverClosed, model.music.song != nil,
@@ -241,6 +234,13 @@ final class NotchController {
         NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
     }
 
+    private func phase(of event: NSEvent) -> PageSwipe.Phase {
+        if event.phase.contains(.began) { return .began }
+        return event.phase.contains(.ended) || event.phase.contains(.cancelled) ? .ended : .changed
+    }
+
+    /// A wheel scrolls a long note or a long list of them, and turns pages everywhere else.
+    private func isOverTallText(_ event: NSEvent) -> Bool {
         guard let hit = panel.contentView?.hitTest(event.locationInWindow),
               let list = (hit as? NSScrollView) ?? hit.enclosingScrollView, let document = list.documentView else { return false }
         return document.frame.height > list.documentVisibleRect.height + 1
@@ -266,6 +266,8 @@ final class NotchController {
         panel.makeKey()
         if hadKeyboard { focusText() } // from one to the other, without the panel becoming key again
     }
+
+    private var wantsKeyboard: Bool { model.page.takesKeyboard || (model.page == .clips && model.clipboard.isSearching) }
 
     private func focusText() {
         switch model.page {
@@ -298,14 +300,12 @@ final class NotchController {
 
     private func close() {
         guard model.isExpanded else { return }
-    private var wantsKeyboard: Bool { model.page.takesKeyboard || (model.page == .clips && model.clipboard.isSearching) }
-
         leaveTimer?.invalidate()
         leaveTimer = nil
         panel.ignoresMouseEvents = true
         panel.takesKeyboard = false
         model.notes.save()
+        model.clipboard.isSearching = false
         model.isExpanded = false
     }
 }
-        model.clipboard.isSearching = false
