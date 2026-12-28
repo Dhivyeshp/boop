@@ -59,8 +59,7 @@ struct FaceView: View {
         switch face.mood {
         case .awake, .tired:
             let open = face.mood == .tired ? 0.2 : 0.44
-            Capsule().fill(color)
-                .frame(width: size * 0.23, height: size * (face.isBlinking ? 0.06 : open))
+            openEye.frame(width: size * eyeWidth, height: size * (face.isBlinking ? 0.06 : face.style == .classic ? open : open * 0.95))
                 .animation(.easeInOut(duration: 0.08), value: face.isBlinking)
         case .excited:
             Circle().fill(color).frame(width: size * 0.36)
@@ -75,8 +74,26 @@ struct FaceView: View {
         }
     }
 
+    private var eyeWidth: Double { face.style == .classic ? 0.23 : face.style == .cat ? 0.3 : 0.4 }
+
+    @ViewBuilder private var openEye: some View {
+        switch face.style {
+        case .classic: Capsule().fill(color)
+        case .round: Ellipse().fill(color)
+        case .cat: Ellipse().fill(color).overlay { Capsule().fill(.black).frame(width: size * 0.08).padding(.vertical, size * 0.05) }
+        case .sparkly:
+            Ellipse().fill(color).overlay(alignment: .topLeading) {
+                Circle().fill(.black).frame(width: size * 0.13).padding(size * 0.07).opacity(face.isBlinking ? 0 : 1)
+            }
+        }
+    }
+
     @ViewBuilder private var mouth: some View {
         switch face.mood {
+        case .awake where face.style == .cat, .happy where face.style == .cat:
+            HStack(spacing: 0) {
+                ForEach(0..<2, id: \.self) { _ in Arc(bend: 1).stroke(color, style: line).frame(width: size * 0.17, height: size * 0.09) }
+            }
         case .awake, .happy: Arc(bend: 1).stroke(color, style: line).frame(width: size * 0.26, height: size * 0.11)
         case .proud: Arc(bend: 1).stroke(color, style: line).frame(width: size * 0.42, height: size * 0.18)
         case .tired: Arc(bend: -1).stroke(color, style: line).frame(width: size * 0.24, height: size * 0.07)

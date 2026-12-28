@@ -12,6 +12,8 @@ final class FaceModel: ObservableObject {
     @Published var isPressed = false
     @Published private(set) var power = PowerBudget.pluggedIn
     @Published private(set) var boops = Settings.boops
+    @Published var style = Settings.faceStyle { didSet { Settings.faceStyle = style } }
+    @Published var coat = Settings.coat { didSet { Settings.coat = coat } }
 
     private var feelings = Feelings(now: Date())
     private var bedtime: Timer?
@@ -107,9 +109,11 @@ final class FaceModel: ObservableObject {
         boops += 1
         Settings.boops = boops
         NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now)
-        pop?.stop()
-        pop?.volume = 0.25
-        pop?.play()
+        if Settings.playsSounds {
+            pop?.stop()
+            pop?.volume = 0.25
+            pop?.play()
+        }
         refresh(again: 0.75)
         refresh(after: 2.6) // laughing takes longer
     }
@@ -153,10 +157,24 @@ final class FaceModel: ObservableObject {
     }
 
     #if DEBUG
-    func setSample(_ mood: Mood, gaze: CGPoint = .zero) {
+    func setSample(_ mood: Mood, gaze: CGPoint = .zero, style: FaceStyle = .classic) {
+        self.style = style
         self.mood = mood
         self.gaze = gaze
         boops = 12
     }
     #endif
+}
+
+/// How the flat face beside the camera is drawn.
+enum FaceStyle: String, CaseIterable, Storable {
+    case classic, round, sparkly, cat
+    var title: String { rawValue.capitalized }
+}
+
+extension Coat: Storable {}
+
+extension Settings {
+    @Stored("faceStyle") static var faceStyle = FaceStyle.classic
+    @Stored("coat") static var coat = Coat.pink
 }
