@@ -15,8 +15,8 @@ struct ChatView: View {
                     .onSubmit(chat.ask)
                 Button(action: chat.ask) { Image(systemName: "arrow.up").font(.system(size: 12, weight: .bold)) }
                     .buttonStyle(RoundButtonStyle(size: 30, isProminent: true))
-                    .disabled(chat.draft.isEmpty)
-                    .opacity(chat.draft.isEmpty ? 0.4 : 1)
+                    .disabled(chat.question.isEmpty)
+                    .opacity(chat.question.isEmpty ? 0.4 : 1)
                     .help("Ask")
                     .accessibilityLabel("Ask")
             }
@@ -24,6 +24,16 @@ struct ChatView: View {
             .padding(.trailing, 5)
             .frame(height: 40)
             .background(GlassPane(shape: Capsule(), strength: isFocused ? 1.2 : 0.7))
+            if let topic = chat.topic {
+                HStack(spacing: 6) {
+                    Image(systemName: "doc.on.clipboard").foregroundStyle(.secondary)
+                    Text(topic.split(whereSeparator: \.isNewline).joined(separator: " ")).lineLimit(1).truncationMode(.tail)
+                    Button { chat.topic = nil } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }
+                        .buttonStyle(.plain).help("Leave it out").accessibilityLabel("Leave it out")
+                }
+                .font(.system(size: 11, weight: .medium))
+                .padding(.horizontal, 14)
+            }
             Label(chat.hasApp ? "Opens in the Claude app" : "Opens in your browser, with your own Claude account", systemImage: "arrow.up.forward")
                 .font(.system(size: 11, weight: .medium))
                 .foregroundStyle(.secondary)

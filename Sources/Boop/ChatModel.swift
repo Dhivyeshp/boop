@@ -5,6 +5,9 @@ import BoopCore
 @MainActor
 final class ChatModel: ObservableObject {
     @Published var draft = ""
+    /// Something copied that the question is about.
+    @Published var topic: String?
+    var question: String { topic.map { draft.isEmpty ? $0 : draft + "\n\n" + $0 } ?? draft }
     /// Goes up whenever the text field should take the keyboard.
     @Published private(set) var focusRequests = 0
 
@@ -23,8 +26,9 @@ final class ChatModel: ObservableObject {
     func ask() {
         lookForApp()
         let places: [ClaudeLink.Place] = hasApp ? [.app, .browser] : [.browser]
-        guard places.contains(where: { place in ClaudeLink.url(asking: draft, in: place).map(open) ?? false }) else { return }
+        guard places.contains(where: { place in ClaudeLink.url(asking: question, in: place).map(open) ?? false }) else { return }
         draft = ""
+        topic = nil
         onAsk?()
     }
 }
