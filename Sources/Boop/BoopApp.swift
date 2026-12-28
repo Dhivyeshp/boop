@@ -64,6 +64,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         item.menu = menu
         statusItem = item
         if !Settings.hasSeenWelcome { showWelcome() }
+        if CommandLine.arguments.contains("--update"), let updater = controller?.model.updater {
+            Task {
+                await updater.check()
+                updater.install()
+            }
+        }
     }
 
     func applicationWillTerminate(_ notification: Notification) {

@@ -127,6 +127,24 @@ jobs:
           screencapture -x build/first/message.png
           pgrep -x Boop
       - run: ditto -c -k --keepParent build/Boop.app Boop.zip && mv build/Boop.dmg .
+      - name: An old Boop replaces itself with the latest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          pkill -x Boop; sleep 1
+          app=/Applications/Boop.app
+          latest=$(gh release view --json tagName -q '.tagName[1:]')
+          ditto build/Boop.app "$app"
+          plutil -replace CFBundleShortVersionString -string 0.0.1 "$app/Contents/Info.plist"
+          codesign --force --sign - "$app"
+          open "$app" --args --update
+          for _ in $(seq 40); do
+            now=$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist" || true)
+            [ "$now" = "$latest" ] && break; sleep 1
+          done
+          sleep 4
+          echo "Now at $now, latest is $latest"
+          [ "$now" = "$latest" ] && codesign --verify --deep --strict "$app" && pgrep -x Boop
       - uses: actions/upload-artifact@v4
         with:
           name: Boop
