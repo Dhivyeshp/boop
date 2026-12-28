@@ -93,7 +93,7 @@ enum Snapshots {
         model.notes.start(in: folder)
         Task {
             func pause(_ seconds: Double) async { try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000)) }
-            func saved() -> [String] {
+            @MainActor func saved() -> [String] {
                 let copy = NotesModel()
                 copy.start(in: folder)
                 return copy.book.notes.map(\.text)

@@ -15,7 +15,7 @@ final class NotesModel: ObservableObject {
     private var isSaved = true
     private var saving: Task<Void, Never>?
 
-    static var folder: URL {
+    nonisolated static var folder: URL {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Boop", isDirectory: true)
     }
 
