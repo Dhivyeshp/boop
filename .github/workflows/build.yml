@@ -41,6 +41,16 @@ jobs:
       - run: UNIVERSAL=1 ./scripts/build-app.sh && lipo -archs build/Boop.app/Contents/MacOS/Boop
       - name: The app starts and stays up
         run: open -a TextEdit README.md; open build/Boop.app && sleep 6 && pgrep -x Boop && mkdir -p build/first && screencapture -x build/first/launch.png
+      - name: It is quiet when nothing happens
+        run: |
+          usage() { top -l 2 -s 12 -pid "$(pgrep -x Boop)" -stats cpu | tail -1 | tr -d ' '; }
+          echo "Processor use with the tour open: $(usage)%"
+          pkill -x Boop; sleep 1
+          defaults write app.boop.Boop hasSeenWelcome -bool true
+          open build/Boop.app; sleep 6
+          closed=$(usage)
+          echo "Processor use with the notch closed: $closed%"
+          awk -v used="$closed" 'BEGIN { exit !(used != "" && used < 3) }'
       - run: ditto -c -k --keepParent build/Boop.app Boop.zip
       - uses: actions/upload-artifact@v4
         with:
