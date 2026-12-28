@@ -53,8 +53,8 @@ final class NotchModel: ObservableObject {
     private let brightness = BrightnessControl()
     private let levelKeys = LevelKeys()
     private var arbiter = ActivityArbiter()
-    private var timerTask: Task<Void, Never>?
     private var eventTask: Task<Void, Never>?
+                time.noticed()
     private var powerWatch: AnyCancellable?
 
     init(geometry: NotchGeometry) {
@@ -82,6 +82,10 @@ final class NotchModel: ObservableObject {
         volumeMonitor.onChange = { [weak self] level, muted in
             self?.flash(.volume(level: level, muted: muted), for: 1.5)
         }
+    let time = TimeModel()
+    let tools = ToolsModel()
+    let alerts = Alerts()
+    let updater = Updater()
         volumeMonitor.onHeadphones = { [weak self] name in
             self?.flash(.headphones(name: name), for: 3)
         }
@@ -128,44 +132,46 @@ final class NotchModel: ObservableObject {
     func turnPage(by step: Int) -> Bool {
         guard let next = Page(rawValue: page.rawValue + step) else { return false }
         page = next
+        tools.say = { [weak self] in self?.flash(.notice(symbol: $0, text: $1), for: 4) }
+        alerts.say = tools.say
+        updater.onFind = { [weak self] in self?.flash(.notice(symbol: "sparkles", text: "Boop \($0.version) is out"), for: 6) }
+        alerts.onDownload = { [weak self] in
+            self?.arbiter.download = $0
+            self?.refreshActivity()
+        }
+        alerts.onQuarterHour = { [weak self] in
+            guard Settings.alertsDevices, let tools = self?.tools else { return }
+            Task { await tools.refreshDevices() }
+        }
+        time.onChange = { [weak self] in self?.timerChanged() }
+        time.onRing = { [weak self] in self?.rang($0, isReminder: $1) }
         return true
     }
 
     // MARK: Timer
 
-    func startTimer(minutes: Int) { setCountdown(Countdown(duration: Double(minutes) * 60, now: Date())) }
-
-    func toggleTimer() {
-        guard var timer = countdown else { return }
-        timer.toggle(now: Date())
-        setCountdown(timer)
-    }
-
-    func addMinute() {
-        guard var timer = countdown else { return }
-        timer.add(60)
-        setCountdown(timer)
-    }
-
-    func stopTimer() { setCountdown(nil) }
-
-    private func setCountdown(_ timer: Countdown?) {
-        timerTask?.cancel()
-        countdown = timer
-        arbiter.hasTimer = timer != nil
+    private func timerChanged() {
+        countdown = time.shelf.leading(at: Date())?.countdown
+        arbiter.hasTimer = countdown != nil
         refreshActivity()
-        guard let timer, !timer.isPaused else { return }
-        timerTask = Task { [weak self] in
-            // Short naps, so it is right again soon after the Mac has slept.
-            while !Task.isCancelled, timer.remaining(at: Date()) > 0 {
-                try? await Task.sleep(nanoseconds: UInt64(min(timer.remaining(at: Date()), 5) * 1_000_000_000))
-            }
-            guard let self, !Task.isCancelled else { return }
-            self.setCountdown(nil)
-            NSSound(named: "Glass")?.play()
-            self.face.finishTimer()
-            self.flash(.timerDone, for: 6)
-        }
+    }
+
+    private func rang(_ message: String, isReminder: Bool) {
+        NSSound(named: "Glass")?.play()
+        if !isReminder { face.finishTimer() }
+        flash(message == "Done" ? .timerDone : .notice(symbol: "bell.fill", text: message), for: 6)
+    }
+
+    // MARK: From one page to another
+
+    func ask(about text: String) {
+        chat.topic = text
+        page = .chat
+    }
+
+    func addToNote(_ text: String) {
+        notes.append(text)
+        page = .notes
     }
 
     // MARK: Event
@@ -255,3 +261,4 @@ final class NotchModel: ObservableObject {
     }
     #endif
 }
+        model.time.setSample([countdown].compactMap { $0 })

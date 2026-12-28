@@ -418,8 +418,10 @@ private extension ExpandedView {
     @ViewBuilder func content(of page: Page) -> some View {
         switch page {
         case .music: PlayerView(music: music, sound: model.volumeMonitor, isVisible: model.isExpanded && model.page == .music)
-        case .timer: TimerView(model: model)
-        case .clips: ClipsView(clipboard: clipboard) { model.setKeepsClips(true) }
+        case .timer: TimerView(time: model.time, isVisible: model.isExpanded && model.page == .timer)
+        case .clips: ClipsView(clipboard: clipboard, turnOn: { model.setKeepsClips(true) }, ask: model.ask(about:), note: model.addToNote)
+        case .today: TodayView(calendar: model.calendar, isVisible: model.isExpanded && model.page == .today, askForEvents: model.askForEvents, askForTasks: model.askForTasks)
+        case .tools: ToolsView(model: model, tools: model.tools, isVisible: model.isExpanded && model.page == .tools)
         case .notes: NotesView(notes: model.notes)
         case .chat: ChatView(chat: model.chat)
         case .boop: BoopPage(face: model.face, isVisible: model.isExpanded && model.page == .boop)
