@@ -4,6 +4,7 @@
 
 - Opening Boop while it is already running shows the settings
 - A settings button in the open notch, next to the battery
+- Coming back to the music page no longer makes the light and the song's progress sweep in from the left
 
 ## 0.4.0
 

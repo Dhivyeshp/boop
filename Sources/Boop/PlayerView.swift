@@ -205,6 +205,8 @@ private struct ProgressBar: View {
     let isVisible: Bool
     let seek: (TimeInterval) -> Void
     @State private var dragged: Double?
+    /// False just after coming into view, when the bar has to be in the right place at once instead of gliding there.
+    @State private var isGliding = false
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { timeline in
@@ -213,7 +215,7 @@ private struct ProgressBar: View {
                 Text(NowPlaying.clock(elapsed))
                 // Glides between the once-a-second updates, but only while someone can see it.
                 DragBar(fraction: song.duration > 0 ? elapsed / song.duration : 0, tint: tint,
-                        animation: dragged == nil && isVisible ? .linear(duration: 1) : nil) {
+                        animation: dragged == nil && isVisible && isGliding ? .linear(duration: 1) : nil) {
                     dragged = $0
                 } onEnd: {
                     if let dragged, song.duration > 0 { seek(dragged * song.duration) }
@@ -228,6 +230,11 @@ private struct ProgressBar: View {
             .accessibilityLabel("Position in the song")
             .accessibilityValue("\(NowPlaying.clock(elapsed)) of \(NowPlaying.clock(song.duration))")
             .accessibilityAdjustableAction { seek(min(max(elapsed + ($0 == .increment ? 10 : -10), 0), max(song.duration - 1, 0))) }
+        }
+        .task(id: isVisible) {
+            isGliding = false
+            guard isVisible, (try? await Task.sleep(nanoseconds: 1_200_000_000)) != nil else { return }
+            isGliding = true
         }
     }
 }
