@@ -180,7 +180,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          pkill -x Boop; sleep 1
+          pkill -x Boop || true; sleep 1
           # Test Macs share addresses, and GitHub only answers so many nameless questions from each.
           if [[ "$(curl -s -o /dev/null -w '%{http_code}' https://api.github.com/repos/$GITHUB_REPOSITORY/releases/latest)" =~ ^(403|429)$ ]]; then
             echo "::warning::GitHub is turning this address away for now, so updating wasn't tried"; exit 0
