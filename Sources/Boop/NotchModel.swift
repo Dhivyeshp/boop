@@ -93,7 +93,8 @@ final class NotchModel: ObservableObject {
     private let levelKeys = LevelKeys()
     private var arbiter = ActivityArbiter()
     private var eventTask: Task<Void, Never>?
-                time.noticed()
+    var onSettings: (() -> Void)?
+    private var peeked: String?
     private var powerWatch: AnyCancellable?
 
     init(geometry: NotchGeometry) {
@@ -103,6 +104,7 @@ final class NotchModel: ObservableObject {
     func start() {
         music.onChange = { [weak self] song in
             self?.arbiter.isMusicPlaying = song?.isPlaying ?? false
+            self?.peek(at: song)
             self?.face.setMusic(playing: song?.isPlaying ?? false)
             self?.refreshActivity()
         }
@@ -170,6 +172,13 @@ final class NotchModel: ObservableObject {
         Settings.hasSeenWelcome = true
         music.start()
     }
+    /// Says what the song is called when it changes.
+    private func peek(at song: NowPlaying?) {
+        defer { peeked = song?.trackID ?? peeked }
+        guard Settings.peeksAtSongs, !isExpanded, let song, song.isPlaying, let peeked, peeked != song.trackID, !song.title.isEmpty else { return }
+        flash(.songTitle(song.title), for: 3)
+    }
+
 
     private func pressed(_ key: MediaKey, fine: Bool) -> Bool {
         switch key {
