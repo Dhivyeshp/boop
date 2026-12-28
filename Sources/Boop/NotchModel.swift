@@ -283,6 +283,7 @@ final class NotchModel: ObservableObject {
         flash(.notice(symbol: isKnown ? notice.symbol : "bell.fill", text: notice.text), for: notice.seconds)
     }
 
+        arbiter.isQuiet = Settings.isMinimal
     private func updateFace() {
         arbiter.hasFace = showsFace && geometry.hasNotch
         refreshActivity()

@@ -41,19 +41,28 @@ struct Stored<Value: Storable> {
     }
 }
 
+/// How the open notch looks.
+enum Theme: String, CaseIterable, Storable {
+    case glass, black, album
+    var title: String { self == .glass ? "Glass" : self == .black ? "Black" : "Album colors" }
+}
+
+/// Which screen Boop lives on.
+enum DisplayChoice: String, CaseIterable, Storable {
+    case automatic, main, pointer
+    var title: String { self == .automatic ? "With the notch" : self == .main ? "Main display" : "Follow the pointer" }
+}
+
+extension NotchGeometry.Size: Storable {
+    var title: String { self == .compact ? "Compact" : self == .regular ? "Regular" : "Large" }
+}
+
 /// Whatever needs a permission, sees something private or asks the internet is off until chosen.
 enum Settings {
     @Stored("replacesPopUps") static var replacesPopUps = false
     @Stored("keepsClips") static var keepsClips = false
     @Stored("showsNextEvent") static var showsNextEvent = false
     @Stored("hasSeenWelcome") static var hasSeenWelcome = false
-    @Stored("boops") static var boops = 0
-    @Stored("hidesFace") private static var hidesFace = false
-    static var showsFace: Bool {
-        get { !hidesFace }
-        set { hidesFace = !newValue }
-    }
-}
     @Stored("pageOrder") static var pageOrder: [String] = []
     @Stored("hiddenPages") static var hiddenPages: [String] = []
     @Stored("size") static var size = NotchGeometry.Size.regular
@@ -66,3 +75,10 @@ enum Settings {
     @Stored("peeksAtSongs") static var peeksAtSongs = true
     @Stored("showsLyrics") static var showsLyrics = false
     @Stored("swipesSongs") static var swipesSongs = false
+    @Stored("boops") static var boops = 0
+    @Stored("hidesFace") private static var hidesFace = false
+    static var showsFace: Bool {
+        get { !hidesFace }
+        set { hidesFace = !newValue }
+    }
+}
