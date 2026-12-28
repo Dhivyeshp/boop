@@ -39,6 +39,9 @@ final class NotchController {
     private let panel = NotchPanel()
     let model: NotchModel
     private var monitor: Any?
+    private let dragBoard = NSPasteboard(name: .drag)
+    private var dragCountAtPress = 0
+    private var isDraggingFiles = false
     private var leaveTimer: Timer?
     private var pendingOpen: Task<Void, Never>?
 
@@ -51,8 +54,9 @@ final class NotchController {
         panel.orderFrontRegardless()
         model.start()
 
-        monitor = NSEvent.addGlobalMonitorForEvents(matching: .mouseMoved) { [weak self] _ in
-            Task { @MainActor in self?.pointerMoved() }
+        monitor = NSEvent.addGlobalMonitorForEvents(matching: [.mouseMoved, .leftMouseDown, .leftMouseDragged]) { [weak self] event in
+            let type = event.type
+            Task { @MainActor in self?.pointerChanged(type) }
         }
         NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification,
                                                object: nil, queue: .main) { [weak self] _ in
@@ -77,7 +81,25 @@ final class NotchController {
     }
 
     private var isOverClosed: Bool {
-        model.geometry.isOverClosed(NSEvent.mouseLocation, activity: model.activity)
+        model.geometry.isOverClosed(NSEvent.mouseLocation, activity: model.activity, margin: isDraggingFiles ? 20 : 0)
+    }
+
+    private func pointerChanged(_ type: NSEvent.EventType) {
+        switch type {
+        case .leftMouseDown:
+            dragCountAtPress = dragBoard.changeCount
+            isDraggingFiles = false
+        case .leftMouseDragged:
+            // The drag pasteboard changes only when something is picked up, so moving
+            // a window or selecting text past the notch doesn't open it.
+            guard dragBoard.changeCount != dragCountAtPress,
+                  dragBoard.types?.contains(.fileURL) == true else { return }
+            isDraggingFiles = true
+            pointerMoved()
+        default:
+            isDraggingFiles = false
+            pointerMoved()
+        }
     }
 
     private func pointerMoved() {
@@ -98,6 +120,7 @@ final class NotchController {
     }
 
     private func open() {
+        if isDraggingFiles { model.page = .clips }
         model.isExpanded = true
         panel.ignoresMouseEvents = false
         NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)

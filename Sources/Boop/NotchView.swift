@@ -171,7 +171,36 @@ private struct ExpandedView: View {
         }
         .padding(.horizontal, 20)
         .padding(.bottom, 16)
+        .overlay { if model.isDropTarget { DropHint(top: model.geometry.notch.height) } }
         .foregroundStyle(.white)
+        .contentShape(Rectangle())
+        .onDrop(of: [.fileURL], isTargeted: $model.isDropTarget) { providers in
+            for provider in providers {
+                _ = provider.loadObject(ofClass: URL.self) { url, _ in
+                    guard let url, url.isFileURL else { return }
+                    Task { @MainActor in model.clipboard.add(file: url) }
+                }
+            }
+            model.page = .clips
+            return true
+        }
+    }
+}
+
+private struct DropHint: View {
+    let top: CGFloat
+
+    var body: some View {
+        Label("Drop to keep here", systemImage: "arrow.down.doc.fill")
+            .font(.system(size: 13, weight: .semibold))
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background {
+                RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color(white: 0.12))
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .strokeBorder(.white.opacity(0.5), style: StrokeStyle(lineWidth: 1.5, dash: [6, 4]))
+            }
+            .padding(EdgeInsets(top: top + 6, leading: 14, bottom: 14, trailing: 14))
+            .allowsHitTesting(false)
     }
 }
 

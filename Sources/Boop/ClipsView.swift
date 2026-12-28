@@ -8,9 +8,9 @@ struct ClipsView: View {
     let turnOn: () -> Void
 
     var body: some View {
-        if !clipboard.isOn {
+        if !clipboard.isOn && clipboard.history.clips.isEmpty {
             VStack(spacing: 8) {
-                Text("Keep the last \(ClipHistory.limit) things you copy here.\nThey're forgotten when Boop quits.")
+                Text("Drop files here, or also keep the last \(ClipHistory.limit)\nthings you copy until Boop quits.")
                     .multilineTextAlignment(.center)
                     .foregroundStyle(.secondary)
                 Button(action: turnOn) {
@@ -23,7 +23,7 @@ struct ClipsView: View {
         } else if clipboard.history.clips.isEmpty {
             VStack(spacing: 6) {
                 Image(systemName: "doc.on.clipboard").font(.system(size: 22))
-                Text("Copy a file, image or some text").font(.system(size: 11))
+                Text("Copy something or drop files here").font(.system(size: 11))
             }
             .foregroundStyle(.secondary)
         } else {

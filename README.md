@@ -7,6 +7,7 @@ A macOS app that turns the MacBook notch into something useful. Hover over it an
 - **Volume and brightness in the notch** instead of the macOS pop-ups (turn on in the menu). Hold Option and Shift for smaller steps
 - **Copied things**: the last 20 files, images, texts and links you copied. Click one to copy it again, or drag it out
   (turn on in the notch or the menu)
+- **Drop files** on the notch to keep them in the same place. Boop only remembers where they are; it never moves or copies them
 - **Next event** from your calendar in the open notch (turn on in the menu)
 - Works on Macs without a notch too: push the pointer against the top center of the screen
 

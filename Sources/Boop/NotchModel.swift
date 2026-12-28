@@ -18,6 +18,7 @@ final class NotchModel: ObservableObject {
         }
     }
     @Published var page: Page = .music
+    @Published var isDropTarget = false
     @Published private(set) var activity: Activity = .none
     @Published private(set) var battery: BatteryState?
     @Published private(set) var event: UpcomingEvent?

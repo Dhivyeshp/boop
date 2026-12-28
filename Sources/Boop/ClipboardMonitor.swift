@@ -63,6 +63,9 @@ final class ClipboardMonitor: ObservableObject {
         seen = pasteboard.changeCount // our own copy; leave the order alone while the pointer is on it
     }
 
+    /// Files dropped on the notch are kept even while copying isn't watched: dropping them is asking for it.
+    func add(file: URL) { history.add(.files([file])) }
+
     func remove(_ clip: Clip) { history.remove(clip.id) }
     func clear() { history.clear() }
 

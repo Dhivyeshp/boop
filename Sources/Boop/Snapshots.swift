@@ -36,6 +36,11 @@ enum Snapshots {
             model.isExpanded = true
             save(model, as: name, in: folder)
         }
+        let dropping = NotchModel.sample(song: song)
+        dropping.page = .clips
+        dropping.isExpanded = true
+        dropping.isDropTarget = true
+        save(dropping, as: "clips-drop", in: folder)
     }
 
     private static func samplePicture() -> Data {
