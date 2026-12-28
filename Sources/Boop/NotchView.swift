@@ -314,8 +314,8 @@ private struct ArtworkView: View {
     let radius: CGFloat
 
     var body: some View {
-        ZStack {
-            Color.white.opacity(0.12)
+        // The picture is an overlay so that a wide cover is cropped instead of pushing its neighbors.
+        Color.white.opacity(0.12).overlay {
             if let image {
                 Image(nsImage: image).resizable().scaledToFill()
             } else {
