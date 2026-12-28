@@ -34,7 +34,7 @@ final class FirstMouseHostingView<Content: View>: NSHostingView<Content> {
 /// a global monitor sees the pointer. While open, a slow timer checks for it leaving.
 @MainActor
 final class NotchController {
-    private static let hoverDelay: TimeInterval = 0.12
+    private static let hoverDelay: TimeInterval = 0.08
 
     private let panel = NotchPanel()
     let model: NotchModel
@@ -124,7 +124,7 @@ final class NotchController {
         model.isExpanded = true
         panel.ignoresMouseEvents = false
         NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
-        leaveTimer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in
+        leaveTimer = Timer.scheduledTimer(withTimeInterval: 0.05, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.closeIfPointerLeft() }
         }
     }

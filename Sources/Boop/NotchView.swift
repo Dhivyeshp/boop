@@ -1,20 +1,28 @@
 import BoopCore
 import SwiftUI
 
-/// Flat against the top of the screen, flared where it meets the edge, round at the bottom.
+/// Hangs from the top center: flared where it meets the screen edge, round at the bottom.
+///
+/// The size is part of the shape, so opening redraws one path and never lays out the contents again.
 struct NotchShape: Shape {
+    var size: CGSize
     var flare: CGFloat
     var radius: CGFloat
 
-    var animatableData: AnimatablePair<CGFloat, CGFloat> {
-        get { AnimatablePair(flare, radius) }
-        set { (flare, radius) = (newValue.first, newValue.second) }
+    var animatableData: AnimatablePair<CGSize.AnimatableData, AnimatablePair<CGFloat, CGFloat>> {
+        get { AnimatablePair(size.animatableData, AnimatablePair(flare, radius)) }
+        set {
+            size.animatableData = newValue.first
+            flare = newValue.second.first
+            radius = newValue.second.second
+        }
     }
 
     func path(in rect: CGRect) -> Path {
-        let flare = min(self.flare, rect.height / 2)
-        let radius = min(self.radius, rect.height - flare)
-        let left = rect.minX, right = rect.maxX, top = rect.minY, bottom = rect.maxY
+        let width = max(size.width, 0), height = max(size.height, 0)
+        let flare = min(max(self.flare, 0), height / 2)
+        let radius = min(max(self.radius, 0), height - flare, width / 2)
+        let left = rect.midX - width / 2, right = left + width, top = rect.minY, bottom = top + height
         var path = Path()
         path.move(to: CGPoint(x: left - flare, y: top))
         path.addQuadCurve(to: CGPoint(x: left, y: top + flare), control: CGPoint(x: left, y: top))
@@ -29,35 +37,53 @@ struct NotchShape: Shape {
     }
 }
 
+private enum Motion {
+    /// Opening has a slight bounce. Closing has none: it would dip inside the real notch.
+    static let open = Animation.spring(response: 0.42, dampingFraction: 0.8)
+    static let close = Animation.spring(response: 0.36, dampingFraction: 1)
+    static let activity = Animation.spring(response: 0.4, dampingFraction: 0.86)
+
+    /// Contents wait for room before they appear, and leave before the shape reaches them.
+    static let expanded = AnyTransition.asymmetric(
+        insertion: .opacity.combined(with: .scale(scale: 0.94, anchor: .top)).animation(.easeOut(duration: 0.26).delay(0.07)),
+        removal: .opacity.animation(.easeOut(duration: 0.12)))
+    static let closed = AnyTransition.asymmetric(
+        insertion: .opacity.animation(.easeOut(duration: 0.2).delay(0.16)),
+        removal: .opacity.animation(.easeOut(duration: 0.08)))
+}
+
 struct NotchView: View {
     @ObservedObject var model: NotchModel
 
-    private var size: CGSize {
-        guard model.isExpanded else { return model.geometry.closedSize(for: model.activity) }
+    private var expandedSize: CGSize {
         // Room for the flares and the bounce inside the window.
         let full = NotchGeometry.expandedSize
         return CGSize(width: full.width - 32, height: full.height - (model.event == nil ? 42 : 12))
     }
 
     var body: some View {
-        let shape = NotchShape(flare: model.isExpanded ? 12 : 5, radius: model.isExpanded ? 26 : 10)
+        let expanded = expandedSize
+        let shape = NotchShape(size: model.isExpanded ? expanded : model.geometry.closedSize(for: model.activity),
+                               flare: model.isExpanded ? 12 : 5, radius: model.isExpanded ? 26 : 10)
         ZStack(alignment: .top) {
             shape.fill(.black)
             if model.isExpanded {
                 ExpandedView(model: model, music: model.music, clipboard: model.clipboard)
-                    .transition(.opacity.combined(with: .scale(scale: 0.92, anchor: .top)))
+                    .frame(width: expanded.width, height: expanded.height)
+                    .transition(Motion.expanded)
             } else {
                 ClosedView(activity: model.activity, notch: model.geometry.notch, music: model.music)
-                    .transition(.opacity)
+                    .transition(Motion.closed)
             }
         }
-        .frame(width: size.width, height: size.height)
-        .clipShape(shape)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .clipShape(shape)
         .ignoresSafeArea()
         .environment(\.colorScheme, .dark)
-        .animation(.spring(response: 0.38, dampingFraction: 0.76), value: model.isExpanded)
-        .animation(.spring(response: 0.38, dampingFraction: 0.8), value: model.activity)
+        .animation(model.isExpanded ? Motion.open : Motion.close, value: model.isExpanded)
+        .animation(Motion.activity, value: model.activity)
+        .animation(Motion.activity, value: model.event == nil)
+        .animation(.easeOut(duration: 0.18), value: model.page)
     }
 }
 
@@ -114,20 +140,23 @@ private struct ClosedView: View {
     }
 }
 
-/// Decorative bars; they don't analyze the sound. A few steps a second keeps this cheap.
+/// Decorative bars; they don't analyze the sound. 30 frames a second is smooth at this size and easy on the battery.
 private struct EqualizerView: View {
     var body: some View {
-        TimelineView(.periodic(from: .now, by: 0.3)) { timeline in
-            let step = timeline.date.timeIntervalSinceReferenceDate / 0.3
-            HStack(spacing: 2) {
-                ForEach(0..<4, id: \.self) { bar in
-                    Capsule().fill(.white.opacity(0.85))
-                        .frame(width: 2.5, height: 5 + 9 * abs(sin(step * 1.7 + Double(bar) * 2.1)))
+        TimelineView(.animation(minimumInterval: 1 / 30)) { timeline in
+            let time = timeline.date.timeIntervalSinceReferenceDate
+            Canvas { context, size in
+                for bar in 0..<4 {
+                    let offset = Double(bar)
+                    // Two waves that never line up, so the movement doesn't look like a loop.
+                    let wave = sin(time * (4.1 + offset * 0.7) + offset * 2.1) + sin(time * (6.3 - offset * 0.5) + offset)
+                    let height = 9 + 2.75 * wave
+                    let rect = CGRect(x: offset * 4.5, y: (size.height - height) / 2, width: 2.5, height: height)
+                    context.fill(Path(roundedRect: rect, cornerRadius: 1.25), with: .color(.white.opacity(0.85)))
                 }
             }
-            .frame(height: 16)
-            .animation(.easeInOut(duration: 0.3), value: step)
         }
+        .frame(width: 16, height: 16)
     }
 }
 
@@ -269,7 +298,7 @@ private struct PlayerView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(song.title).font(.system(size: 13, weight: .semibold)).lineLimit(1)
                     Text(song.artist).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1)
-                    ProgressBar(song: song) { music.seek(to: $0) }
+                    ProgressBar(song: song) { music.seek(to: $0) }.id(song.trackID)
                     HStack(spacing: 18) {
                         button("backward.fill", "Previous", music.previous)
                         button(song.isPlaying ? "pause.fill" : "play.fill", "Play or pause", music.playPause)
@@ -311,6 +340,8 @@ private struct ProgressBar: View {
                     ZStack(alignment: .leading) {
                         Capsule().fill(.white.opacity(0.2))
                         Capsule().fill(.white).frame(width: proxy.size.width * fraction)
+                            // Glides between the once-a-second updates.
+                            .animation(dragged == nil ? .linear(duration: 1) : nil, value: fraction)
                     }
                     .frame(height: 4)
                     .frame(maxHeight: .infinity)
