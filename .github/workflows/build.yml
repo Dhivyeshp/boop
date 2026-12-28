@@ -214,6 +214,10 @@ jobs:
           for _ in $(seq 60); do [ "$(version)" = "$latest" ] && break; sleep 1; done
           sleep 4
           echo "Switched on: $(version), latest is $latest"
+          /usr/bin/log show --style compact --last 2m --predicate 'subsystem == "app.boop.Boop"'
+          if [ "$(version)" != "$latest" ] && [[ "$(curl -s -o /dev/null -w '%{http_code}' https://api.github.com/repos/$GITHUB_REPOSITORY/releases/latest)" =~ ^(403|429)$ ]]; then
+            echo "::warning::GitHub started turning this address away, so updating wasn't tried"; exit 0
+          fi
           [ "$(version)" = "$latest" ] && codesign --verify --deep --strict "$app" && pgrep -x Boop
       - uses: actions/upload-artifact@v4
         with:

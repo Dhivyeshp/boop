@@ -22,6 +22,9 @@ final class Updater: ObservableObject {
     var isQuiet: () -> Bool = { false }
     private var timer: Timer?
     private var waiting: Timer?
+    private var looking: Task<Void, Never>?
+    /// The last download by itself broke off, which is worth another try.
+    private var brokeOff = false
 
     static var current: String { Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.0.0" }
 
@@ -35,8 +38,21 @@ final class Updater: ObservableObject {
     }
 
     private func checkIfDue() {
+        if brokeOff {
+            brokeOff = false
+            installWhenQuiet()
+        }
         guard Settings.checksForUpdates, Date().timeIntervalSince1970 - Settings.updateCheckedAt > 86_400 else { return }
-        Task { await check() }
+        guard looking == nil else { return }
+        looking = Task { [weak self] in
+            // One lost request shouldn't cost an hour.
+            for pause in [10, 60, 300, 0] as [UInt64] {
+                await self?.check()
+                guard let self, case .failed = self.state, pause > 0 else { break }
+                try? await Task.sleep(nanoseconds: pause * 1_000_000_000)
+            }
+            self?.looking = nil
+        }
     }
 
     func check() async {
@@ -114,6 +130,7 @@ final class Updater: ObservableObject {
                 Settings.updatedQuietly = quietly
                 Self.reopen(app)
             } catch {
+                brokeOff = quietly && error as? Problem == .download
                 state = .failed((error as? Problem)?.rawValue ?? error.localizedDescription)
             }
         }
