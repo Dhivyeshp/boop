@@ -63,7 +63,11 @@ final class Updater: ObservableObject {
         Task {
             do {
                 let new = try await Self.download(release)
-                _ = try FileManager.default.replaceItemAt(app, withItemAt: new)
+                guard (try? FileManager.default.replaceItemAt(app, withItemAt: new)) != nil else {
+                    // macOS can keep apps from being changed, even by themselves.
+                    NSWorkspace.shared.open(release.page)
+                    throw Problem.replacing
+                }
                 Self.reopen(app)
             } catch {
                 state = .failed((error as? Problem)?.rawValue ?? error.localizedDescription)
@@ -74,6 +78,7 @@ final class Updater: ObservableObject {
     enum Problem: String, Error {
         case download = "The download didn't finish"
         case digest = "The download was not what GitHub published"
+        case replacing = "macOS didn't allow it. Download it from the page that just opened"
         case contents = "The download doesn't hold a sound copy of Boop"
     }
 
