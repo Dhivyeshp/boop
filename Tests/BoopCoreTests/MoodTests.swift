@@ -54,4 +54,10 @@ final class MoodTests: XCTestCase {
         arbiter.isMusicPlaying = true
         XCTAssertEqual(arbiter.current(at: now), .music)
     }
+
+    func testFidgetsCoverEverythingButMostlyBlink() {
+        let picks = stride(from: 0.0, to: 1.0, by: 0.01).map(Fidget.pick)
+        XCTAssertEqual(Set(picks), Set(Fidget.allCases))
+        XCTAssertGreaterThanOrEqual(picks.filter { $0 == .blink }.count, 50)
+    }
 }

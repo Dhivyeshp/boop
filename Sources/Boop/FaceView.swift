@@ -25,6 +25,10 @@ struct FaceView: View {
             }
         }
         .frame(width: size * 1.5, height: size)
+        .rotationEffect(.degrees(face.isTilted && !isStill ? 11 : 0))
+        .offset(y: face.isHopping && !isStill ? -size * 0.2 : 0)
+        .animation(isStill ? nil : .spring(response: 0.34, dampingFraction: 0.5), value: face.isTilted)
+        .animation(isStill ? nil : .spring(response: 0.26, dampingFraction: 0.45), value: face.isHopping)
         .scaleEffect(x: isSquished ? 1.22 : 1, y: isSquished ? 0.68 : 1, anchor: .bottom)
         .animation(isStill ? nil : .spring(response: 0.28, dampingFraction: 0.42), value: isSquished)
         .animation(.easeInOut(duration: 0.2), value: face.mood)
@@ -38,7 +42,7 @@ struct FaceView: View {
         ZStack {
             eye(isLeft: true).offset(x: -size * 0.36)
             eye(isLeft: false).offset(x: size * 0.36)
-            mouth.offset(y: size * 0.33)
+            mouth.offset(y: size * 0.33).transition(.scale(scale: 0.3))
         }
         .offset(x: gaze.x * size * 0.13, y: -gaze.y * size * 0.09 - size * 0.05)
         .animation(isStill ? nil : .spring(response: 0.3, dampingFraction: 0.75), value: face.gaze)
@@ -60,7 +64,7 @@ struct FaceView: View {
                 .animation(.easeInOut(duration: 0.08), value: face.isBlinking)
         case .happy, .proud, .grooving:
             Arc(bend: -1).stroke(color, style: line).frame(width: size * 0.3, height: size * 0.2)
-        case .asleep:
+        case .asleep, .yawning:
             Arc(bend: 1).stroke(color.opacity(0.75), style: line).frame(width: size * 0.3, height: size * 0.12)
         case .booped:
             Squint().stroke(color, style: line).frame(width: size * 0.22, height: size * 0.3)
@@ -74,6 +78,7 @@ struct FaceView: View {
         case .proud: Arc(bend: 1).stroke(color, style: line).frame(width: size * 0.42, height: size * 0.18)
         case .tired: Arc(bend: -1).stroke(color, style: line).frame(width: size * 0.24, height: size * 0.07)
         case .asleep: Circle().fill(color.opacity(0.75)).frame(width: size * 0.11)
+        case .yawning: Ellipse().fill(color).frame(width: size * 0.24, height: size * 0.32)
         case .grooving: Ellipse().fill(color).frame(width: size * 0.2, height: size * 0.17)
         case .booped: Ellipse().fill(color).frame(width: size * 0.18, height: size * 0.22)
         }
@@ -121,7 +126,7 @@ struct BoopPage: View {
                 Text(face.mood.line).foregroundStyle(.white)
                 if face.boops > 0 { Text("\(face.boops) \(face.boops == 1 ? "boop" : "boops")").foregroundStyle(.secondary).monospacedDigit() }
             }
-            .font(.system(size: 11, weight: .medium, design: .rounded))
+            .font(.system(size: 11, weight: .medium))
         }
     }
 }

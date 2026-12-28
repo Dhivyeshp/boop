@@ -5,13 +5,14 @@ import Foundation
 
 /// How Boop feels. The face and the words follow from this.
 public enum Mood: String, CaseIterable, Sendable {
-    case awake, happy, tired, asleep, grooving, proud, booped
+    case awake, happy, tired, yawning, asleep, grooving, proud, booped
 
     public var line: String {
         switch self {
         case .awake: return "Hi, I'm Boop"
         case .happy: return "Mmm, electricity"
         case .tired: return "Could use a charger"
+        case .yawning: return "Getting sleepy"
         case .asleep: return "Zzz"
         case .grooving: return "This one's good"
         case .proud: return "Time's up, nice work"
@@ -54,6 +55,23 @@ public struct Feelings: Sendable {
         if isCharging { return .happy }
         if let batteryPercent, batteryPercent <= 20 { return .tired }
         return .awake
+    }
+}
+
+/// Little things Boop does when nothing is going on.
+public enum Fidget: CaseIterable, Sendable {
+    case blink, blinkTwice, glanceLeft, glanceRight, hop, tilt
+
+    /// Mostly blinks, so the rest stays a surprise. `roll` is from 0 up to 1.
+    public static func pick(_ roll: Double) -> Fidget {
+        switch roll {
+        case ..<0.5: return .blink
+        case ..<0.62: return .blinkTwice
+        case ..<0.74: return .glanceLeft
+        case ..<0.86: return .glanceRight
+        case ..<0.93: return .hop
+        default: return .tilt
+        }
     }
 }
 
