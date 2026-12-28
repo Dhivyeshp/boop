@@ -111,6 +111,26 @@ enum Snapshots {
         }
     }
 
+    /// Counts the frames of the 3D Boop on a real screen: some while idle, all of them for a boop, none once closed.
+    private static func countFrames(_ model: NotchModel) {
+        Task {
+            func frames(over seconds: Double) async -> Int {
+                let before = CharacterScene.Puppet.frames, start = Date()
+                try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
+                return Int((Double(CharacterScene.Puppet.frames - before) / Date().timeIntervalSince(start)).rounded())
+            }
+            _ = await frames(over: 3)
+            let idle = await frames(over: 2)
+            model.face.boop()
+            let booped = await frames(over: 0.7)
+            model.isExpanded = false
+            _ = await frames(over: 1)
+            let closed = await frames(over: 2)
+            print("Frames a second: idle \(idle), booped \(booped), closed \(closed)")
+            fflush(stdout)
+        }
+    }
+
     /// Shows the open notch on screen over a busy background until the process is stopped. Glass needs the
     /// real screen to be judged, because the blur is made by the window server.
     static func demo(page: Page) {
@@ -121,6 +141,7 @@ enum Snapshots {
         model.clipboard.setSample([.text("Remember to bring the charger on Friday"), .text("https://example.com/page"), .image(samplePicture())])
         model.page = page
         model.isExpanded = true
+        if ProcessInfo.processInfo.environment["BOOP_FRAMES"] != nil { countFrames(model) }
         let screen = NSScreen.screens[0].frame
         let back = NSWindow(contentRect: screen, styleMask: .borderless, backing: .buffered, defer: false)
         back.level = .floating

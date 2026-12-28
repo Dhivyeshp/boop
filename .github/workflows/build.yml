@@ -23,6 +23,13 @@ jobs:
             screencapture -x build/snapshots/screen-$page.png || echo "No screen to capture"
             kill $demo
           done
+      - name: Boop moves when it should, and only then
+        run: |
+          BOOP_FRAMES=1 .build/debug/Boop --demo boop > frames.log & demo=$!
+          for _ in $(seq 40); do grep -q "Frames a second" frames.log && break; sleep 0.5; done
+          kill $demo
+          cat frames.log
+          awk '/Frames a second/ { ok = $5 + 0 >= 12 && $7 + 0 >= 45 && $9 + 0 == 0 } END { exit !ok }' frames.log
       - name: Typing and pasting in the notch works
         run: |
           BOOP_SEND=1 .build/debug/Boop --demo chat > chat.log & demo=$!

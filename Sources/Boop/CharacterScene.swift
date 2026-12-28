@@ -71,8 +71,8 @@ final class CharacterScene {
             let slope = asin(up), y = Shape.height * up
             let side = abs(atan2(sin(turn), cos(turn)))
             // Short around the face, so that it stays easy to read.
-            let nearFace = max(0, 1 - pow(side / 1.4, 6) - pow((y - 0.22) / 0.55, 4))
-            return (Shape.point(turn: turn, y: y), Shape.normal(turn: turn, slope: slope), 1 - 0.72 * min(nearFace * 2, 1))
+            let nearFace = max(0, 1 - pow(side / 1.35, 4) - pow((y - 0.22) / 0.55, 4))
+            return (Shape.point(turn: turn, y: y), Shape.normal(turn: turn, slope: slope), 1 - 0.72 * min(nearFace * 1.3, 1))
         })
         blob.addChildNode(face)
         buildFace()
@@ -254,6 +254,11 @@ final class CharacterScene {
 
         init(draw: @escaping (CharacterMotion) -> Void) { self.draw = draw }
 
+        #if DEBUG
+        /// Frames drawn so far, for the test that counts them.
+        static var frames = 0
+        #endif
+
         func take(_ pose: CharacterPose) {
             lock.lock()
             defer { lock.unlock() }
@@ -276,6 +281,9 @@ final class CharacterScene {
             let isRunning = self.isRunning
             lock.unlock()
             guard isRunning else { return }
+            #if DEBUG
+            Self.frames += 1
+            #endif
             let passed = time - (last ?? time)
             last = time
             advance(by: passed)
