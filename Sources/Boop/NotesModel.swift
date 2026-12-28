@@ -10,6 +10,8 @@ final class NotesModel: ObservableObject {
     @Published private(set) var focusRequests = 0
     /// Another note is in the editor now, so undoing must not reach back into the last one.
     var onSwitch: (() -> Void)?
+    @Published var search = ""
+    var found: [Note] { book.found(search) }
 
     private var file: URL?
     private var isSaved = true
@@ -44,6 +46,7 @@ final class NotesModel: ObservableObject {
     func focus() { focusRequests += 1 }
 
     func write(_ text: String) { change { $0.write(text, now: Date()) } }
+    func append(_ text: String) { change { $0.append(text, now: Date()) } }
     func add() { change { $0.add(now: Date()) } }
     func select(_ id: UUID) { change { $0.select(id) } }
     func removeCurrent() { change { $0.removeCurrent(now: Date()) } }

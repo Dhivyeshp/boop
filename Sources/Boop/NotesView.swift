@@ -17,6 +17,11 @@ struct NotesView: View {
                             .padding(.horizontal, 8).frame(height: 24).contentShape(Rectangle())
                     }
                     .help("New note (Command-N)")
+                    if notes.book.notes.count > 3 || !notes.search.isEmpty {
+                        TextField("Search", text: $notes.search).textFieldStyle(.plain).font(.system(size: 12))
+                            .padding(.horizontal, 8).frame(height: 22)
+                            .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(.white.opacity(0.08)))
+                    }
                     list
                 }
                 .buttonStyle(.plain)
@@ -34,7 +39,7 @@ struct NotesView: View {
         ScrollViewReader { scroller in
             ScrollView(showsIndicators: false) {
                 VStack(spacing: 2) {
-                    ForEach(notes.book.notes) { note in
+                    ForEach(notes.found) { note in
                         let isSelected = note.id == notes.book.selected
                         Button { notes.select(note.id) } label: {
                             Text(note.title).font(.system(size: 12, weight: isSelected ? .semibold : .regular))
@@ -59,6 +64,7 @@ struct NotesView: View {
             .scrollContentBackground(.hidden)
             .scrollIndicators(.never)
             .focused($isFocused)
+            .accessibilityLabel("Note")
             .overlay(alignment: .topLeading) {
                 if notes.book.current.text.isEmpty {
                     // As far in as the text itself starts.
