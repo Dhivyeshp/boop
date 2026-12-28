@@ -113,23 +113,29 @@ final class NotchController {
         pageWatcher = model.$page.dropFirst().removeDuplicates().sink { [weak self] _ in
             Task { @MainActor in self?.pageTurned() }
         }
+        searchWatcher = model.clipboard.$isSearching.dropFirst().removeDuplicates().sink { [weak self] _ in
+            Task { @MainActor in self?.pageTurned() }
+        }
+        model.onSettings = { [weak self] in self?.place() }
         NotificationCenter.default.addObserver(forName: NSWindow.didBecomeKeyNotification, object: panel, queue: .main) { [weak self] _ in
             Task { @MainActor in self?.focusText() }
         }
         NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification,
                                                object: nil, queue: .main) { [weak self] _ in
-        searchWatcher = model.clipboard.$isSearching.dropFirst().removeDuplicates().sink { [weak self] _ in
-            Task { @MainActor in self?.pageTurned() }
-        }
-        model.onSettings = { [weak self] in self?.place() }
             Task { @MainActor in self?.place() }
         }
     }
 
-    /// The built-in display if it has a notch, otherwise the primary screen.
+    /// The chosen screen; by itself the one with a notch, otherwise the primary one.
     private static func currentGeometry() -> NotchGeometry {
         let screens = NSScreen.screens
-        guard let screen = screens.first(where: { $0.safeAreaInsets.top > 0 }) ?? screens.first else {
+        let chosen: NSScreen?
+        switch Settings.display {
+        case .automatic: chosen = screens.first { $0.safeAreaInsets.top > 0 }
+        case .main: chosen = screens.first
+        case .pointer: chosen = screens.first { $0.frame.insetBy(dx: -1, dy: -1).contains(NSEvent.mouseLocation) }
+        }
+        guard let screen = chosen ?? screens.first else {
             return NotchGeometry(screen: .zero, topInset: 0, leftWidth: nil, rightWidth: nil)
         }
         return NotchGeometry(screen: screen.frame, topInset: screen.safeAreaInsets.top,
@@ -171,6 +177,7 @@ final class NotchController {
         guard !model.isExpanded else { return }
         lookAtPointer()
         guard isOverClosed else {
+        if Settings.display == .pointer, !model.geometry.screen.insetBy(dx: -1, dy: -1).contains(NSEvent.mouseLocation) { place() }
             let shape = model.geometry.frame(for: model.geometry.notch), pointer = NSEvent.mouseLocation
             model.face.setOffered(model.isExpanded || hypot(pointer.x - shape.midX, pointer.y - shape.midY) < 380)
             pendingOpen?.cancel()
