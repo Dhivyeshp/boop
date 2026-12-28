@@ -2,7 +2,7 @@ import AppKit
 import BoopCore
 
 /// The sections of the open notch.
-enum Page {
+enum Page: Int, CaseIterable {
     case music, timer, clips
 }
 
@@ -86,6 +86,13 @@ final class NotchModel: ObservableObject {
             flash(.brightness(level: level), for: 1.5)
             return true
         }
+    }
+
+    /// Moves by one page; false at either end.
+    func turnPage(by step: Int) -> Bool {
+        guard let next = Page(rawValue: page.rawValue + step) else { return false }
+        page = next
+        return true
     }
 
     // MARK: Timer

@@ -39,6 +39,8 @@ final class NotchController {
     private let panel = NotchPanel()
     let model: NotchModel
     private var monitor: Any?
+    private var scrollMonitor: Any?
+    private var swipe = PageSwipe()
     private let dragBoard = NSPasteboard(name: .drag)
     private var dragCountAtPress = 0
     private var isDraggingFiles = false
@@ -57,6 +59,11 @@ final class NotchController {
         monitor = NSEvent.addGlobalMonitorForEvents(matching: [.mouseMoved, .leftMouseDown, .leftMouseDragged]) { [weak self] event in
             let type = event.type
             Task { @MainActor in self?.pointerChanged(type) }
+        }
+        scrollMonitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { [weak self] event in
+            // Local monitors run on the main thread.
+            MainActor.assumeIsolated { self?.scrolled(event) }
+            return event
         }
         NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification,
                                                object: nil, queue: .main) { [weak self] _ in
@@ -118,6 +125,39 @@ final class NotchController {
             if self.isOverClosed { self.open() }
         }
     }
+
+    // MARK: Turning pages
+
+    private func scrolled(_ event: NSEvent) {
+        guard model.isExpanded, event.window === panel else { return }
+        let step: Int
+        if event.phase.isEmpty && event.momentumPhase.isEmpty {
+            // Shift turns a wheel sideways, which scrolls the strip of copied things.
+            step = event.scrollingDeltaX == 0 ? swipe.wheel(delta: event.scrollingDeltaY, now: Date()) : 0
+        } else {
+            guard event.momentumPhase.isEmpty else { return } // coasting after the fingers left
+            step = swipe.track(dx: event.scrollingDeltaX, dy: event.scrollingDeltaY, phase: phase(of: event),
+                               listCanScroll: event.scrollingDeltaX != 0 && listCanScroll(under: event))
+        }
+        if step != 0, model.turnPage(by: step) {
+            NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
+        }
+    }
+
+    private func phase(of event: NSEvent) -> PageSwipe.Phase {
+        if event.phase.contains(.began) { return .began }
+        return event.phase.contains(.ended) || event.phase.contains(.cancelled) ? .ended : .changed
+    }
+
+    /// Whether a list under the pointer still has room to move this way. At its end, the swipe turns the page.
+    private func listCanScroll(under event: NSEvent) -> Bool {
+        guard let content = panel.contentView, let hit = content.hitTest(event.locationInWindow),
+              let list = (hit as? NSScrollView) ?? hit.enclosingScrollView, let document = list.documentView else { return false }
+        let visible = list.documentVisibleRect
+        return event.scrollingDeltaX < 0 ? visible.maxX < document.frame.maxX - 1 : visible.minX > document.frame.minX + 1
+    }
+
+    // MARK: Opening and closing
 
     private func open() {
         if isDraggingFiles { model.page = .clips }

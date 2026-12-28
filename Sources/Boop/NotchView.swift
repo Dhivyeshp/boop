@@ -78,6 +78,7 @@ struct NotchView: View {
                 .accessibilityHidden(!model.isExpanded)
             if !model.isExpanded {
                 ClosedView(activity: model.activity, notch: model.geometry.notch, countdown: model.countdown, music: model.music)
+                    .compositingGroup()
                     .transition(Motion.closed)
             }
         }
@@ -89,7 +90,7 @@ struct NotchView: View {
         .animation(model.isExpanded ? Motion.open : Motion.close, value: model.isExpanded)
         .animation(Motion.activity, value: model.activity)
         .animation(Motion.activity, value: model.event == nil)
-        .animation(.easeOut(duration: 0.18), value: model.page)
+        .animation(.spring(response: 0.36, dampingFraction: 0.86), value: model.page)
     }
 }
 
@@ -214,6 +215,9 @@ private struct ExpandedView: View {
     @ObservedObject var model: NotchModel
     @ObservedObject var music: MusicMonitor
     @ObservedObject var clipboard: ClipboardMonitor
+    @Namespace var tabs
+
+    static let margin: CGFloat = 20
 
     var body: some View {
         VStack(spacing: 8) {
@@ -238,17 +242,23 @@ private struct ExpandedView: View {
             .font(.system(size: 11, weight: .medium))
             .frame(height: model.geometry.notch.height)
 
-            Group {
-                switch model.page {
-                case .music: PlayerView(music: music, isVisible: model.isExpanded)
-                case .timer: TimerView(model: model)
-                case .clips: ClipsView(clipboard: clipboard) { model.setKeepsClips(true) }
+            GeometryReader { proxy in
+                // Side by side, sliding under the notch's outline. The gap keeps neighbors out of sight.
+                let step = proxy.size.width + Self.margin * 2
+                HStack(spacing: Self.margin * 2) {
+                    ForEach(Page.allCases, id: \.self) { page in
+                        content(of: page)
+                            .frame(width: proxy.size.width, height: proxy.size.height)
+                            .opacity(page == model.page ? 1 : 0)
+                            .allowsHitTesting(page == model.page)
+                            .accessibilityHidden(page != model.page)
+                    }
                 }
+                .offset(x: -step * CGFloat(model.page.rawValue))
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
             if let event = model.event { EventRow(event: event) }
         }
-        .padding(.horizontal, 20)
+        .padding(.horizontal, Self.margin)
         .padding(.bottom, 16)
         .overlay { if model.isDropTarget { DropHint(top: model.geometry.notch.height) } }
         .foregroundStyle(.white)
@@ -284,6 +294,14 @@ private struct DropHint: View {
 }
 
 private extension ExpandedView {
+    @ViewBuilder func content(of page: Page) -> some View {
+        switch page {
+        case .music: PlayerView(music: music, isVisible: model.isExpanded && model.page == .music)
+        case .timer: TimerView(model: model)
+        case .clips: ClipsView(clipboard: clipboard) { model.setKeepsClips(true) }
+        }
+    }
+
     func icon(_ symbol: String) -> some View {
         Image(systemName: symbol).frame(width: 26, height: 22).contentShape(Rectangle())
     }
@@ -291,7 +309,11 @@ private extension ExpandedView {
     func tab(_ page: Page, _ symbol: String, _ label: String) -> some View {
         let isSelected = model.page == page
         return Button { model.page = page } label: {
-            icon(symbol).background(Capsule().fill(.white.opacity(isSelected ? 0.18 : 0)))
+            icon(symbol).background {
+                if isSelected {
+                    Capsule().fill(.white.opacity(0.18)).matchedGeometryEffect(id: "selected", in: tabs)
+                }
+            }
         }
         .buttonStyle(.plain)
         .foregroundStyle(isSelected ? Color.white : Color.secondary)

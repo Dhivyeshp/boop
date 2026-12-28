@@ -14,9 +14,10 @@ public struct PageSwipe: Sendable {
 
     public init() {}
 
-    /// Two fingers on a trackpad. Returns 1 for the next page, -1 for the previous, 0 for neither.
-    public mutating func track(dx: CGFloat, dy: CGFloat, phase: Phase) -> Int {
+    /// Two fingers on a trackpad. If a list under the pointer can move, the whole swipe is left to it. Returns 1 for the next page, -1 for the previous, 0 for neither.
+    public mutating func track(dx: CGFloat, dy: CGFloat, phase: Phase, listCanScroll: Bool = false) -> Int {
         if phase == .began { (x, y, isDone) = (0, 0, false) }
+        if listCanScroll { isDone = true }
         guard !isDone else { return 0 }
         x += dx
         y += dy
@@ -26,9 +27,6 @@ public struct PageSwipe: Sendable {
         isDone = true
         return x < 0 ? 1 : -1
     }
-
-    /// Gives this swipe to something else, such as a list under the pointer.
-    public mutating func cancel() { isDone = true }
 
     /// A mouse wheel, which sends separate clicks instead of a gesture.
     public mutating func wheel(delta: CGFloat, now: Date) -> Int {

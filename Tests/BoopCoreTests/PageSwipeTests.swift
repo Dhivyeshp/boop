@@ -18,11 +18,11 @@ final class PageSwipeTests: XCTestCase {
         XCTAssertEqual(swipe.track(dx: -90, dy: 0, phase: .changed), 0)
     }
 
-    func testCancelledSwipeStaysQuiet() {
+    func testListGetsTheWholeSwipeEvenAfterItReachesItsEnd() {
         var swipe = PageSwipe()
-        _ = swipe.track(dx: -5, dy: 0, phase: .began)
-        swipe.cancel()
+        XCTAssertEqual(swipe.track(dx: -5, dy: 0, phase: .began, listCanScroll: true), 0)
         XCTAssertEqual(swipe.track(dx: -90, dy: 0, phase: .changed), 0)
+        XCTAssertEqual(swipe.track(dx: -90, dy: 0, phase: .began), 1)
     }
 
     func testWheelClicksAreSpacedOut() {
