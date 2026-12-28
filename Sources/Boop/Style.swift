@@ -58,6 +58,24 @@ struct RoundButtonStyle: ButtonStyle {
     }
 }
 
+extension View {
+    /// Digits roll to their new value instead of jumping.
+    func rolling(_ value: Double) -> some View { modifier(Rolling(value: value)) }
+}
+
+private struct Rolling: ViewModifier {
+    let value: Double
+    @Environment(\.accessibilityReduceMotion) private var isStill
+
+    func body(content: Content) -> some View {
+        if isStill {
+            content
+        } else {
+            content.contentTransition(.numericText()).animation(.spring(response: 0.3, dampingFraction: 0.85), value: value)
+        }
+    }
+}
+
 // MARK: Glass
 
 /// Blurs whatever is behind the window.
