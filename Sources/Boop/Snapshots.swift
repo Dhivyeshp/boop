@@ -13,6 +13,7 @@ enum Snapshots {
         let cover = NSImage(data: samplePicture())
         let closed: [(String, Activity)] = [
             ("closed-idle", .none), ("closed-music", .music), ("closed-charging", .charging(percent: 82)),
+            ("closed-low-battery", .lowBattery(percent: 10)),
             ("closed-volume", .volume(level: 0.6, muted: false)), ("closed-brightness", .brightness(level: 0.4)),
             ("closed-headphones", .headphones(name: "AirPods Pro")),
         ]

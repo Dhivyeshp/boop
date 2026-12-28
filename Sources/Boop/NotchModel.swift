@@ -51,7 +51,9 @@ final class NotchModel: ObservableObject {
         batteryMonitor.onChange = { [weak self] state in
             guard let self else { return }
             let justPluggedIn = self.battery.map { !$0.isPluggedIn && state.isPluggedIn } ?? false
+            let isLow = self.battery.map { BatteryWarning.isDue(from: $0.percent, to: state.percent) } ?? false
             self.battery = state
+            if isLow && !state.isPluggedIn { self.flash(.lowBattery(percent: state.percent), for: 5) }
             if justPluggedIn { self.flash(.charging(percent: state.percent), for: 3) }
         }
         volumeMonitor.onChange = { [weak self] level, muted in

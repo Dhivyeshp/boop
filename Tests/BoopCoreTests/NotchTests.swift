@@ -37,6 +37,13 @@ final class NotchTests: XCTestCase {
         XCTAssertTrue(macBook.isOverClosed(justBelow, activity: .none, margin: 20))
     }
 
+    func testLowBatteryIsAnnouncedOncePerLevel() {
+        XCTAssertTrue(BatteryWarning.isDue(from: 21, to: 20))
+        XCTAssertFalse(BatteryWarning.isDue(from: 20, to: 19))
+        XCTAssertTrue(BatteryWarning.isDue(from: 12, to: 9))
+        XCTAssertFalse(BatteryWarning.isDue(from: 9, to: 21))
+    }
+
     func testTransientCoversMusicThenGivesWay() {
         var arbiter = ActivityArbiter()
         arbiter.isMusicPlaying = true

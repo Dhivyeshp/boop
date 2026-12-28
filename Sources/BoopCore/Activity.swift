@@ -5,6 +5,7 @@ public enum Activity: Equatable, Sendable {
     case none
     case music
     case charging(percent: Int)
+    case lowBattery(percent: Int)
     case volume(level: Double, muted: Bool)
     case brightness(level: Double)
     case headphones(name: String)
@@ -14,10 +15,17 @@ public enum Activity: Equatable, Sendable {
         switch self {
         case .none: return 0
         case .music: return 38
-        case .charging: return 58
+        case .charging, .lowBattery: return 58
         case .volume, .brightness: return 84
         case .headphones: return 110
         }
+    }
+}
+
+public enum BatteryWarning {
+    /// True when the level has just dropped to 20% or 10%, so each is announced once.
+    public static func isDue(from old: Int, to new: Int) -> Bool {
+        [20, 10].contains { old > $0 && new <= $0 }
     }
 }
 
