@@ -76,7 +76,7 @@ struct NotchView: View {
                 .allowsHitTesting(model.isExpanded)
                 .accessibilityHidden(!model.isExpanded)
             if !model.isExpanded {
-                ClosedView(activity: model.activity, notch: model.geometry.notch, music: model.music)
+                ClosedView(activity: model.activity, notch: model.geometry.notch, countdown: model.countdown, music: model.music)
                     .transition(Motion.closed)
             }
         }
@@ -120,6 +120,7 @@ private struct Backdrop: View {
 private struct ClosedView: View {
     let activity: Activity
     let notch: CGSize
+    let countdown: Countdown?
     @ObservedObject var music: MusicMonitor
 
     var body: some View {
@@ -138,6 +139,8 @@ private struct ClosedView: View {
         case .none: EmptyView()
         case .music: ArtworkView(image: music.artwork, radius: 5).frame(width: 22, height: 22)
         case .charging: Image(systemName: "bolt.fill").foregroundStyle(.green)
+        case .timer: Image(systemName: countdown?.isPaused == true ? "pause.fill" : "timer").foregroundStyle(.orange)
+        case .timerDone: Image(systemName: "bell.fill").foregroundStyle(.orange)
         case .lowBattery: Image(systemName: "battery.25").foregroundStyle(.red)
         case let .volume(level, muted): Image(systemName: Self.speaker(level, muted))
         case .brightness: Image(systemName: "sun.max.fill")
@@ -150,6 +153,8 @@ private struct ClosedView: View {
         case .none: EmptyView()
         case .music: EqualizerView(tint: music.tint)
         case let .charging(percent): Text("\(percent)%").foregroundStyle(.green).monospacedDigit()
+        case .timer: if let countdown { CountdownLabel(countdown: countdown).foregroundStyle(.orange) }
+        case .timerDone: Text("Done").foregroundStyle(.orange)
         case let .lowBattery(percent): Text("\(percent)%").foregroundStyle(.red).monospacedDigit()
         case let .volume(level, muted): bar(muted ? 0 : level)
         case let .brightness(level): bar(level)
@@ -203,7 +208,9 @@ private struct ExpandedView: View {
         VStack(spacing: 8) {
             HStack(spacing: 4) { // either side of the camera
                 tab(.music, "music.note", "Now playing")
+                tab(.timer, "timer", "Timer")
                 tab(.clips, "doc.on.clipboard", "Copied")
+                Spacer()
                 if model.page == .clips && !clipboard.history.clips.isEmpty {
                     Button(action: clipboard.clear) { icon("trash") }
                         .buttonStyle(.plain)
@@ -211,7 +218,6 @@ private struct ExpandedView: View {
                         .help("Clear")
                         .accessibilityLabel("Clear")
                 }
-                Spacer()
                 if let battery = model.battery {
                     Label("\(battery.percent)%", systemImage: battery.isPluggedIn ? "bolt.fill" : "battery.75")
                         .foregroundStyle(battery.isPluggedIn ? Color.green : Color.secondary)
@@ -224,6 +230,7 @@ private struct ExpandedView: View {
             Group {
                 switch model.page {
                 case .music: PlayerView(music: music, isVisible: model.isExpanded)
+                case .timer: TimerView(model: model)
                 case .clips: ClipsView(clipboard: clipboard) { model.setKeepsClips(true) }
                 }
             }

@@ -38,6 +38,14 @@ enum Snapshots {
             model.isExpanded = true
             save(model, as: name, in: folder)
         }
+        let running = Countdown(duration: 1_500, now: now.addingTimeInterval(-420))
+        for (name, countdown) in [("timer-start", nil), ("timer-running", running)] as [(String, Countdown?)] {
+            let model = NotchModel.sample(song: song, artwork: cover, countdown: countdown)
+            model.page = .timer
+            model.isExpanded = true
+            save(model, as: name, in: folder)
+        }
+        save(.sample(activity: .timer, countdown: running), as: "closed-timer", in: folder)
         let dropping = NotchModel.sample(song: song, artwork: cover)
         dropping.page = .clips
         dropping.isExpanded = true

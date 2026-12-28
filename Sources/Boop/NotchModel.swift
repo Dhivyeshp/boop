@@ -3,7 +3,7 @@ import BoopCore
 
 /// The sections of the open notch.
 enum Page {
-    case music, clips
+    case music, timer, clips
 }
 
 /// Everything the notch shows. Views read it; monitors feed it.
@@ -29,6 +29,7 @@ final class NotchModel: ObservableObject {
     @Published private(set) var activity: Activity = .none
     @Published private(set) var battery: BatteryState?
     @Published private(set) var event: UpcomingEvent?
+    @Published private(set) var countdown: Countdown?
 
     let music = MusicMonitor()
     let clipboard = ClipboardMonitor()
@@ -38,6 +39,7 @@ final class NotchModel: ObservableObject {
     private let brightness = BrightnessControl()
     private let levelKeys = LevelKeys()
     private var arbiter = ActivityArbiter()
+    private var timerTask: Task<Void, Never>?
 
     init(geometry: NotchGeometry) {
         self.geometry = geometry
@@ -86,6 +88,42 @@ final class NotchModel: ObservableObject {
         }
     }
 
+    // MARK: Timer
+
+    func startTimer(minutes: Int) { setCountdown(Countdown(duration: Double(minutes) * 60, now: Date())) }
+
+    func toggleTimer() {
+        guard var timer = countdown else { return }
+        timer.toggle(now: Date())
+        setCountdown(timer)
+    }
+
+    func addMinute() {
+        guard var timer = countdown else { return }
+        timer.add(60)
+        setCountdown(timer)
+    }
+
+    func stopTimer() { setCountdown(nil) }
+
+    private func setCountdown(_ timer: Countdown?) {
+        timerTask?.cancel()
+        countdown = timer
+        arbiter.hasTimer = timer != nil
+        refreshActivity()
+        guard let timer, !timer.isPaused else { return }
+        timerTask = Task { [weak self] in
+            // Short naps, so it is right again soon after the Mac has slept.
+            while !Task.isCancelled, timer.remaining(at: Date()) > 0 {
+                try? await Task.sleep(nanoseconds: UInt64(min(timer.remaining(at: Date()), 5) * 1_000_000_000))
+            }
+            guard let self, !Task.isCancelled else { return }
+            self.setCountdown(nil)
+            NSSound(named: "Glass")?.play()
+            self.flash(.timerDone, for: 6)
+        }
+    }
+
     // MARK: Settings
 
     func setReplacesPopUps(_ on: Bool) {
@@ -127,12 +165,14 @@ final class NotchModel: ObservableObject {
 
     #if DEBUG
     /// A model with made-up contents, for snapshots.
-    static func sample(activity: Activity = .none, song: NowPlaying? = nil, event: UpcomingEvent? = nil, artwork: NSImage? = nil) -> NotchModel {
+    static func sample(activity: Activity = .none, song: NowPlaying? = nil, event: UpcomingEvent? = nil, artwork: NSImage? = nil,
+                       countdown: Countdown? = nil) -> NotchModel {
         let geometry = NotchGeometry(screen: CGRect(x: 0, y: 0, width: 1512, height: 982),
                                      topInset: 32, leftWidth: 663, rightWidth: 664)
         let model = NotchModel(geometry: geometry)
         model.activity = activity
         model.event = event
+        model.countdown = countdown
         model.battery = BatteryState(percent: 82, isPluggedIn: false)
         model.music.setSample(song, artwork: artwork)
         return model
