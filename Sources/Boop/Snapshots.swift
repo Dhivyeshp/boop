@@ -538,6 +538,15 @@ enum Snapshots {
         for mood in Mood.allCases { render(.init(mood: mood), as: "3d-\(mood.rawValue)") }
         render(.init(gaze: CGPoint(x: 1, y: 0.4)), as: "3d-looking")
         render(.init(isTilted: true), as: "3d-tilted")
+        guard ProcessInfo.processInfo.environment["BOOP_BLINKS"] != nil else { return }
+        // Halfway lids, for the blink on the website.
+        for coat in Coat.allCases {
+            let character = CharacterScene(Outfit(coat: coat))
+            for step in 0...6 {
+                character.show(openness: 1 - Double(step) / 6 * 0.94)
+                save(character, as: "blink-\(coat.rawValue)-\(step)")
+            }
+        }
     }
 
     private static func savePortrait(_ outfit: Outfit, as name: String, in folder: URL) {

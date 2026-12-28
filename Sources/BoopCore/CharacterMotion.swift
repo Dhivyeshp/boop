@@ -43,6 +43,7 @@ public struct CharacterMotion: Sendable {
     public private(set) var smileHeight = Spring(1, stiffness: 260, bounce: 0.2)
     public private(set) var yawn = Spring(0, stiffness: 120, bounce: 0)
 
+    private var lidSpeed = 0.0
     private var pose = CharacterPose()
     private var breath = 0.0, beat = 0.0, typing = 0.0
     private var danceAmount = 0.0, typingAmount = 0.0
@@ -64,7 +65,7 @@ public struct CharacterMotion: Sendable {
 
     /// Only breathing, typing or dancing is left, which needs fewer frames.
     public var isResting: Bool {
-        eyes == wantedEyes && abs(openness - wantedOpenness) < 0.01 && isMouthOpen == wantsMouthOpen && mouthSize > 0.99
+        eyes == wantedEyes && abs(openness - wantedOpenness) < 0.01 && abs(lidSpeed) < 0.05 && isMouthOpen == wantsMouthOpen && mouthSize > 0.99
             && Self.springs.allSatisfy { abs(self[keyPath: $0].velocity) < 0.03 && abs(self[keyPath: $0].target - self[keyPath: $0].value) < 0.004 }
     }
 
@@ -100,9 +101,10 @@ public struct CharacterMotion: Sendable {
     }
 
     /// Goes straight to the pose, for pictures and for people who prefer no motion.
-    public mutating func settle() {
+    public mutating func settle(openness lids: Double? = nil) {
         for spring in Self.springs { self[keyPath: spring].settle() }
-        (eyes, openness, isMouthOpen, mouthSize) = (wantedEyes, wantedOpenness, wantsMouthOpen, 1)
+        (eyes, openness, isMouthOpen, mouthSize) = (wantedEyes, lids ?? wantedOpenness, wantsMouthOpen, 1)
+        lidSpeed = 0
         (breath, danceAmount, typingAmount) = (0, 0, 0)
     }
 
@@ -124,7 +126,11 @@ public struct CharacterMotion: Sendable {
 
         // Eyes and mouth change shape while they are nearly shut, like in a blink.
         if eyes != wantedEyes, openness < 0.12 { eyes = wantedEyes }
-        openness += ((eyes != wantedEyes ? 0 : wantedOpenness) - openness) * (1 - exp(-38 * time))
+        // Lids start and stop softly, and open slower than they shut, as real ones do.
+        let wanted = eyes != wantedEyes ? 0 : wantedOpenness, pace = wanted < openness ? 45.0 : 21
+        lidSpeed += ((wanted - openness) * pace * pace - lidSpeed * 2 * pace) * time
+        openness += lidSpeed * time
+        if openness < 0 || openness > 1 { (openness, lidSpeed) = (min(max(openness, 0), 1), 0) }
         if isMouthOpen != wantsMouthOpen, mouthSize < 0.12 { isMouthOpen = wantsMouthOpen }
         mouthSize += ((isMouthOpen != wantsMouthOpen ? 0 : 1) - mouthSize) * (1 - exp(-38 * time))
 

@@ -63,8 +63,10 @@ struct FaceView: View {
         case .awake, .tired:
             let open = face.mood == .tired ? 0.2 : 0.44
             let isShut = face.isBlinking || (face.isWinking && !isLeft)
-            openEye.frame(width: size * eyeWidth, height: size * (isShut ? 0.06 : face.style == .classic ? open : open * 0.95))
-                .animation(.easeInOut(duration: 0.08), value: isShut)
+            // Squeezed rather than resized: a new size is rounded to whole pixels, and this small that shows as steps.
+            openEye.frame(width: size * eyeWidth, height: size * (face.style == .classic ? open : open * 0.95))
+                .scaleEffect(x: isShut ? 1.12 : 1, y: isShut ? 0.07 / open : 1)
+                .animation(isShut ? .easeOut(duration: 0.13) : .easeInOut(duration: 0.24), value: isShut)
         case .excited:
             Circle().fill(color).frame(width: size * 0.36)
                 .overlay(alignment: .topLeading) { Circle().fill(.black).frame(width: size * 0.12).padding(size * 0.06) }

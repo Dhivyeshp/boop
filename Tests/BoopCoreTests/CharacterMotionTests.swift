@@ -34,6 +34,20 @@ final class CharacterMotionTests: XCTestCase {
         }
     }
 
+    func testABlinkGlides() {
+        var motion = CharacterMotion(), seen = [motion.openness]
+        for frame in 0..<45 {
+            if frame == 0 { motion.take(.init(isBlinking: true)) }
+            if frame == 9 { motion.take(.init()) } // after 0.15 s
+            motion.advance(by: 1.0 / 60)
+            seen.append(motion.openness)
+        }
+        XCTAssertLessThan(seen.min()!, 0.1, "it shuts all the way")
+        XCTAssertGreaterThan(seen.last!, 0.98)
+        XCTAssertLessThan(zip(seen, seen.dropFirst()).map { abs($0 - $1) }.max()!, 0.3)
+        XCTAssertGreaterThan(seen.filter { $0 > 0.12 && $0 < 0.95 }.count, 10, "with frames in between")
+    }
+
     func testPressSquashesAndLettingGoSpringsBack() {
         var motion = CharacterMotion()
         motion.take(.init(isPressed: true))

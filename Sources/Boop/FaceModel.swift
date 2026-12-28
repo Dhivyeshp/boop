@@ -59,9 +59,9 @@ final class FaceModel: ObservableObject {
         case .blink, .blinkTwice:
             for _ in 0..<(fidget == .blink ? 1 : 2) {
                 isBlinking = true
-                await hold(0.13)
+                await hold(0.15)
                 isBlinking = false
-                await hold(0.12)
+                await hold(0.26)
             }
         case .glanceLeft, .glanceRight:
             let before = gaze, glance = CGPoint(x: fidget == .glanceLeft ? -1 : 1, y: 0.25)

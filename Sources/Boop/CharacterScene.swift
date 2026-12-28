@@ -406,6 +406,7 @@ final class CharacterScene {
 
     #if DEBUG
     func advance(by seconds: Double) { puppet.advance(by: seconds) }
+    func show(openness: Double) { puppet.settle(openness: openness) }
     #endif
 
     private func makePuppet() -> Puppet {
@@ -414,7 +415,8 @@ final class CharacterScene {
             let isOpen = motion.eyes == .open
             for eye in eyes {
                 eye.lid.eulerAngles.x = CGFloat(-0.35 - (isOpen ? 2.2 * motion.openness : 0))
-                eye.sparkle.isHidden = !isOpen || motion.openness < 0.75
+                eye.sparkle.isHidden = !isOpen
+                eye.sparkle.opacity = CGFloat(min(max((motion.openness - 0.5) / 0.4, 0), 1))
                 eye.look.eulerAngles = SCNVector3(-0.08 - 0.22 * motion.gazeY.value, 0.12 + 0.26 * motion.gazeX.value, 0)
                 for (line, kind) in [(eye.happy, CharacterMotion.Eyes.happy), (eye.sleepy, .sleepy)] {
                     line.isHidden = motion.eyes != kind
@@ -480,7 +482,7 @@ final class CharacterScene {
             lock.unlock()
         }
 
-        func settle() { change { $0.settle() } }
+        func settle(openness: Double? = nil) { change { $0.settle(openness: openness) } }
         func advance(by seconds: Double) { change { $0.advance(by: seconds) } }
 
         func renderer(_ renderer: SCNSceneRenderer, updateAtTime time: TimeInterval) {
