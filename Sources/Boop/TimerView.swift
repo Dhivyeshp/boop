@@ -82,7 +82,8 @@ private struct PresetStyle: ButtonStyle {
             configuration.label
                 .frame(maxWidth: .infinity)
                 .frame(height: 72)
-                .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(.orange.opacity(isHovered ? 0.38 : 0.16)))
+                .background(GlassPane(shape: RoundedRectangle(cornerRadius: 16, style: .continuous),
+                                      tint: .orange, strength: isHovered ? 2 : 1.2))
                 .contentShape(Rectangle())
                 .scaleEffect(configuration.isPressed ? 0.94 : 1)
                 .animation(.spring(response: 0.25, dampingFraction: 0.65), value: configuration.isPressed)

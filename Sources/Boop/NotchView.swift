@@ -65,7 +65,6 @@ struct NotchView: View {
         let shape = NotchShape(size: model.isExpanded ? expanded : model.geometry.closedSize(for: model.activity),
                                flare: model.isExpanded ? 12 : 5, radius: model.isExpanded ? 26 : 10)
         ZStack(alignment: .top) {
-            shape.fill(.black)
             Backdrop(shape: shape, music: model.music, page: model.page, size: expanded, isVisible: model.isExpanded)
             // Always there, only hidden: building it at the moment of opening held up the first frames.
             ExpandedView(model: model, music: model.music, clipboard: model.clipboard)
@@ -94,14 +93,15 @@ struct NotchView: View {
     }
 }
 
-/// A wash of the page's color, the cover's for music, rising from the bottom, and a thin edge. The top stays
-/// pure black so it can't be told apart from the real notch.
+/// Dark glass with a wash of the page's color, the cover's for music. It is solid black at the top, and all over
+/// while closed, so it can't be told apart from the real notch.
 private struct Backdrop: View {
     let shape: NotchShape
     @ObservedObject var music: MusicMonitor
     let page: Page
     let size: CGSize
     let isVisible: Bool
+    @Environment(\.accessibilityReduceTransparency) private var isOpaque
 
     private var tint: Color {
         switch page {
@@ -113,15 +113,29 @@ private struct Backdrop: View {
 
     var body: some View {
         ZStack(alignment: .top) {
-            RadialGradient(colors: [tint, .clear],
-                           center: UnitPoint(x: 0.18, y: 1.1), startRadius: 0, endRadius: size.width * 0.7)
-                .mask(LinearGradient(stops: [.init(color: .clear, location: 0.2), .init(color: .black, location: 0.6)],
-                                     startPoint: .top, endPoint: .bottom))
-                .frame(width: size.width, height: size.height)
-            shape.stroke(LinearGradient(stops: [.init(color: .clear, location: 0.15), .init(color: .white.opacity(0.22), location: 0.8)],
-                                        startPoint: .top, endPoint: .bottom), lineWidth: 1.5)
+            if !isOpaque {
+                BehindWindowBlur().frame(width: size.width, height: size.height)
+                LinearGradient(stops: [.init(color: .black, location: 0.16), .init(color: .black.opacity(0.62), location: 0.5),
+                                       .init(color: .black.opacity(0.42), location: 1)],
+                               startPoint: .top, endPoint: .bottom)
+                    .frame(width: size.width + 32, height: size.height)
+            }
+            // Clears as the notch opens and is back before it has closed.
+            shape.fill(.black)
+                .opacity(isVisible && !isOpaque ? 0 : 1)
+                .animation(.easeOut(duration: isVisible ? 0.35 : 0.14), value: isVisible)
+            Group {
+                RadialGradient(colors: [tint, .clear],
+                               center: UnitPoint(x: 0.18, y: 1.1), startRadius: 0, endRadius: size.width * 0.7)
+                    .mask(LinearGradient(stops: [.init(color: .clear, location: 0.2), .init(color: .black, location: 0.6)],
+                                         startPoint: .top, endPoint: .bottom))
+                    .frame(width: size.width, height: size.height)
+                shape.stroke(LinearGradient(stops: [.init(color: .clear, location: 0.1), .init(color: .white.opacity(0.18), location: 0.4),
+                                                    .init(color: .white.opacity(0.5), location: 0.8)],
+                                            startPoint: .top, endPoint: .bottom), lineWidth: 1.6)
+            }
+            .opacity(isVisible ? 1 : 0)
         }
-        .opacity(isVisible ? 1 : 0)
         .animation(.easeInOut(duration: 0.5), value: tint)
         .allowsHitTesting(false)
     }
@@ -284,7 +298,7 @@ private struct DropHint: View {
             .font(.system(size: 13, weight: .semibold))
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background {
-                RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color(white: 0.12))
+                RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color(white: 0.12).opacity(0.94))
                 RoundedRectangle(cornerRadius: 16, style: .continuous)
                     .strokeBorder(.white.opacity(0.5), style: StrokeStyle(lineWidth: 1.5, dash: [6, 4]))
             }
@@ -311,7 +325,7 @@ private extension ExpandedView {
         return Button { model.page = page } label: {
             icon(symbol).background {
                 if isSelected {
-                    Capsule().fill(.white.opacity(0.18)).matchedGeometryEffect(id: "selected", in: tabs)
+                    GlassPane(shape: Capsule()).matchedGeometryEffect(id: "selected", in: tabs)
                 }
             }
         }

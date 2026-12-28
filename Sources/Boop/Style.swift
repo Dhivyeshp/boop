@@ -42,12 +42,50 @@ struct RoundButtonStyle: ButtonStyle {
             configuration.label
                 .foregroundStyle(isProminent ? Color.black : Color.white)
                 .frame(width: size, height: size)
-                .background(Circle().fill(.white.opacity(isProminent ? (isHovered ? 1 : 0.92) : (isHovered ? 0.16 : 0))))
+                .background {
+                    if isProminent {
+                        Circle().fill(.white.opacity(isHovered ? 1 : 0.92))
+                    } else {
+                        GlassPane(shape: Circle(), strength: isHovered ? 1.3 : 0.6)
+                    }
+                }
                 .contentShape(Circle())
                 .scaleEffect(configuration.isPressed ? 0.88 : 1)
                 .animation(.spring(response: 0.22, dampingFraction: 0.6), value: configuration.isPressed)
                 .animation(.easeOut(duration: 0.15), value: isHovered)
                 .onHover { isHovered = $0 }
         }
+    }
+}
+
+// MARK: Glass
+
+/// Blurs whatever is behind the window.
+struct BehindWindowBlur: NSViewRepresentable {
+    func makeNSView(context: Context) -> NSVisualEffectView {
+        let view = NSVisualEffectView()
+        view.material = .hudWindow
+        view.blendingMode = .behindWindow
+        view.state = .active // the panel is never the active window
+        view.appearance = NSAppearance(named: .darkAqua)
+        return view
+    }
+
+    func updateNSView(_ view: NSVisualEffectView, context: Context) {}
+}
+
+/// A pane of glass: lit from the top left, with a bright edge there and a faint one opposite.
+struct GlassPane<S: InsettableShape>: View {
+    let shape: S
+    var tint = Color.white
+    var strength = 1.0
+
+    var body: some View {
+        shape.fill(LinearGradient(colors: [tint.opacity(0.22 * strength), tint.opacity(0.07 * strength)],
+                                  startPoint: .topLeading, endPoint: .bottomTrailing))
+            .overlay(shape.strokeBorder(LinearGradient(
+                stops: [.init(color: .white.opacity(0.5 * strength), location: 0), .init(color: .white.opacity(0.08), location: 0.45),
+                        .init(color: .white.opacity(0.2 * strength), location: 1)],
+                startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 0.8))
     }
 }

@@ -48,7 +48,7 @@ private struct ClipTile: View {
     var body: some View {
         content
             .frame(width: 88, height: 88)
-            .background(Color.white.opacity(isHovered ? 0.18 : 0.1))
+            .background(GlassPane(shape: RoundedRectangle(cornerRadius: 12, style: .continuous), strength: isHovered ? 1.4 : 0.9))
             .overlay {
                 if wasCopied {
                     ZStack {
@@ -58,7 +58,7 @@ private struct ClipTile: View {
                 }
             }
             .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(.white.opacity(isHovered ? 0.3 : 0.08)))
+            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(.white.opacity(isHovered ? 0.3 : 0)))
             .scaleEffect(isHovered ? 1.03 : 1)
             .animation(.spring(response: 0.25, dampingFraction: 0.7), value: isHovered)
             .contentShape(Rectangle())
