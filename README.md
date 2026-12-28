@@ -5,6 +5,7 @@ A macOS app that turns the MacBook notch into something useful. Hover over it an
 - **Now playing**: Apple Music and Spotify, with artwork, controls and a progress bar you can drag
 - **Live activities** beside the camera: music, volume changes, wireless headphones connecting, low battery, and a flash when you plug in
 - **Volume and brightness in the notch** instead of the macOS pop-ups (turn on in the menu). Hold Option and Shift for smaller steps
+- **Swipe** sideways with two fingers, or turn the mouse wheel, to move between pages
 - **Timer** with a countdown beside the camera
 - **Copied things**: the last 20 files, images, texts and links you copied. Click one to copy it again, or drag it out
   (turn on in the notch or the menu)

@@ -13,7 +13,8 @@ Atoll is GPL-licensed, so none of its code or artwork may be copied here.
 - [x] Next calendar event
 - [x] Copied things and dropped files
 - [x] Timer
-- [x] Colors from the album art
+- [x] Colors from the album art, and a glass look
+- [x] Swipe between pages
 
 ## Boop itself
 
@@ -45,11 +46,11 @@ The part no other notch app has: Boop is a little character who lives in the not
 
 ## Look and feel
 
-- [ ] Themes: black, glass, album colors
+- [ ] Themes: black, glass, album colors to choose from
 - [ ] Adjustable size, hover delay and bounce
 - [ ] Reorder and hide pages
 - [ ] A minimal mode with just the essentials
-- [ ] Swipe between pages and to skip songs
+- [ ] Swipe on the closed notch to skip songs
 - [ ] Songs slide in the direction you skip
 - [ ] Numbers that roll when they change
 - [ ] Optional sounds
