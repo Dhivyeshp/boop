@@ -2,6 +2,9 @@
 
 Each line is small enough to be one or a few commits: the logic with its tests, the view, then polish.
 
+Some ideas come from using other notch apps such as Alcove and [Atoll](https://github.com/Ebullioscopic/Atoll). Only ideas:
+Atoll is GPL-licensed, so none of its code or artwork may be copied here.
+
 ## Done
 
 - [x] Now playing for Music and Spotify
@@ -45,6 +48,7 @@ The part no other notch app has: Boop is a little character who lives in the not
 - [ ] Themes: black, glass, album colors
 - [ ] Adjustable size, hover delay and bounce
 - [ ] Reorder and hide pages
+- [ ] A minimal mode with just the essentials
 - [ ] Swipe between pages and to skip songs
 - [ ] Songs slide in the direction you skip
 - [ ] Numbers that roll when they change
@@ -57,12 +61,16 @@ The part no other notch app has: Boop is a little character who lives in the not
 - [ ] Volume slider on the player
 - [ ] Peek at the title when the song changes
 - [ ] Click the cover to open the player
+- [ ] Bars that follow the actual sound
+- [ ] Lyrics
 - [ ] Media from browsers and other apps, if macOS allows it
 
 ## Time
 
 - [ ] Custom timer length, and remembering the last one
 - [ ] Several timers at once
+- [ ] Save your own presets
+- [ ] Remind again if a finished timer goes unnoticed
 - [ ] Focus sessions with breaks
 - [ ] Stopwatch
 - [ ] Clocks for other cities
@@ -91,6 +99,7 @@ The part no other notch app has: Boop is a little character who lives in the not
 
 - [ ] Microphone or camera in use
 - [ ] Downloads in progress
+- [ ] Charging speed in watts and time until full
 - [ ] Focus mode changes
 - [ ] Battery level of headphones, mouse and keyboard
 - [ ] Going offline and coming back
@@ -106,6 +115,9 @@ The part no other notch app has: Boop is a little character who lives in the not
 - [ ] Weather
 - [ ] Processor, memory and network at a glance
 - [ ] Run your Shortcuts
+- [ ] AI coding assistant usage and limits
+- [ ] A way for other apps and scripts to show something in the notch
+- [ ] Now playing and timer on the lock screen, if macOS allows it
 
 ## Quality
 
