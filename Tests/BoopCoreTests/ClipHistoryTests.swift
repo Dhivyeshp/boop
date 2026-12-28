@@ -40,6 +40,41 @@ final class ClipHistoryTests: XCTestCase {
         XCTAssertTrue(history.clips.isEmpty)
     }
 
+    func testPinnedOnesStayInFront() {
+        var history = ClipHistory()
+        for text in ["a", "b", "c"] { history.add(.text(text)) }
+        history.togglePin(history.clips[2].id)
+        XCTAssertEqual(history.clips.map(\.title), ["a", "c", "b"])
+        history.add(.text("d"))
+        history.add(.text("a"))
+        XCTAssertEqual(history.clips.map(\.title), ["a", "d", "c", "b"])
+        history.clear()
+        XCTAssertEqual(history.clips.map(\.title), ["a"])
+        history.togglePin(history.clips[0].id)
+        history.clear()
+        XCTAssertTrue(history.clips.isEmpty)
+    }
+
+    func testSearchNeedsEveryWord() {
+        let clip = Clip(.text("Bring the blue Notebook"))
+        XCTAssertTrue(clip.matches("notebook blue"))
+        XCTAssertTrue(clip.matches(""))
+        XCTAssertFalse(clip.matches("blue pen"))
+        XCTAssertTrue(Clip(.files([URL(fileURLWithPath: "/tmp/Report.pdf")])).matches("report"))
+    }
+
+    func testComesBackFromDiskWithoutPictures() throws {
+        var history = ClipHistory()
+        history.add(.image(Data([1])))
+        history.add(.files([URL(fileURLWithPath: "/a.txt")]))
+        history.add(.text("a"))
+        history.togglePin(history.clips[1].id)
+        let back = try ClipHistory(stored: history.stored())
+        XCTAssertEqual(back.clips.map(\.title), ["a.txt", "a"])
+        XCTAssertTrue(back.clips[0].isPinned)
+        XCTAssertThrowsError(try ClipHistory(stored: Data("x".utf8)))
+    }
+
     func testTitlesAndLinks() {
         XCTAssertEqual(Clip(.files([URL(fileURLWithPath: "/a.txt"), URL(fileURLWithPath: "/b.txt")])).title, "a.txt + 1")
         XCTAssertEqual(Clip(.text("https://example.com/page?x=1\n")).title, "example.com")

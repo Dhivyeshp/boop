@@ -1,8 +1,8 @@
 import Foundation
 
 /// Something that was copied.
-public struct Clip: Identifiable, Equatable, Sendable {
-    public enum Content: Equatable, Sendable {
+public struct Clip: Identifiable, Codable, Equatable, Sendable {
+    public enum Content: Codable, Equatable, Sendable {
         case files([URL])
         case text(String)
         /// PNG data.
@@ -11,6 +11,8 @@ public struct Clip: Identifiable, Equatable, Sendable {
 
     public let id: UUID
     public let content: Content
+    /// Stays at the front, and outlives clearing.
+    public internal(set) var isPinned = false
 
     public init(_ content: Content) {
         id = UUID()
@@ -38,9 +40,20 @@ public struct Clip: Identifiable, Equatable, Sendable {
         case .image: return "Image"
         }
     }
+
+    /// Whether every word typed is somewhere in it.
+    public func matches(_ search: String) -> Bool {
+        let whole: String
+        switch content {
+        case let .files(urls): whole = urls.map(\.lastPathComponent).joined(separator: " ")
+        case let .text(text): whole = text
+        case .image: whole = "Image picture screenshot"
+        }
+        return search.split(whereSeparator: \.isWhitespace).allSatisfy { whole.localizedCaseInsensitiveContains($0) }
+    }
 }
 
-/// The last things copied, newest first. Kept in memory only.
+/// The last things copied, newest first, with the pinned ones before them.
 public struct ClipHistory: Sendable {
     public static let limit = 20
     static let maxTextLength = 100_000
@@ -59,14 +72,28 @@ public struct ClipHistory: Sendable {
         case let .image(data): if data.isEmpty || data.count > Self.maxImageBytes { return }
         }
         let known = clips.first { $0.content == content }
+        if known?.isPinned == true { return } // it has its place
         clips.removeAll { $0.content == content }
-        clips.insert(known ?? Clip(content), at: 0)
-        clips = Array(clips.prefix(Self.limit))
+        clips.insert(known ?? Clip(content), at: pinned)
+        clips = Array(clips.prefix(max(Self.limit, pinned)))
+    }
+
+    private var pinned: Int { clips.prefix(while: \.isPinned).count }
+
+    /// Pinning puts it after the others that are; letting go puts it first among the rest.
+    public mutating func togglePin(_ id: Clip.ID) {
+        guard let index = clips.firstIndex(where: { $0.id == id }) else { return }
+        var clip = clips.remove(at: index)
+        clip.isPinned.toggle()
+        clips.insert(clip, at: pinned)
     }
 
     public mutating func remove(_ id: Clip.ID) { clips.removeAll { $0.id == id } }
 
-    public mutating func clear() { clips = [] }
+    public mutating func clear() { clips.removeAll { !$0.isPinned } }
+
+    /// Everything, for when keeping things is turned off.
+    public mutating func forget() { clips = [] }
 
     /// Drops files that were deleted or moved since.
     public mutating func removeMissingFiles(exists: (URL) -> Bool) {
@@ -74,6 +101,18 @@ public struct ClipHistory: Sendable {
             guard case let .files(urls) = $0.content else { return false }
             return !urls.allSatisfy(exists)
         }
+    }
+
+    // MARK: On disk
+
+    /// Pictures are left out: they are large, and seldom wanted days later.
+    public func stored() throws -> Data {
+        try JSONEncoder().encode(clips.filter { if case .image = $0.content { return false } else { return true } })
+    }
+
+    public init(stored: Data) throws {
+        let read = try JSONDecoder().decode([Clip].self, from: stored)
+        clips = Array((read.filter(\.isPinned) + read.filter { !$0.isPinned }).prefix(Self.limit))
     }
 
     /// Password managers mark what they copy with these types so that others leave it alone.
