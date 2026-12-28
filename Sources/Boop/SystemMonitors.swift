@@ -7,6 +7,8 @@ import IOKit.ps
 struct BatteryState: Equatable {
     var percent: Int
     var isPluggedIn: Bool
+    /// How fast it charges and how long until it is full, once macOS knows.
+    var detail: String?
 }
 
 @MainActor
@@ -38,8 +40,12 @@ final class BatteryMonitor {
                   details[kIOPSTypeKey] as? String == kIOPSInternalBatteryType,
                   let level = details[kIOPSCurrentCapacityKey] as? Int,
                   let maximum = details[kIOPSMaxCapacityKey] as? Int, maximum > 0 else { continue }
-            return BatteryState(percent: level * 100 / maximum,
-                                isPluggedIn: details[kIOPSPowerSourceStateKey] as? String == kIOPSACPowerValue)
+            let isPluggedIn = details[kIOPSPowerSourceStateKey] as? String == kIOPSACPowerValue
+            let adapter = IOPSCopyExternalPowerAdapterDetails()?.takeRetainedValue() as? [String: Any]
+            let isCharging = details[kIOPSIsChargingKey] as? Bool == true
+            return BatteryState(percent: level * 100 / maximum, isPluggedIn: isPluggedIn,
+                                detail: isPluggedIn ? ChargeDetail.text(watts: adapter?[kIOPSPowerAdapterWattsKey] as? Int,
+                                                                        minutes: isCharging ? details[kIOPSTimeToFullChargeKey] as? Int : nil) : nil)
         }
         return nil
     }

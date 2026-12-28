@@ -116,7 +116,7 @@ final class NotchModel: ObservableObject {
                 self.keepAwake.set(false)
                 self.flash(.lowBattery(percent: state.percent), for: 5)
             }
-            if justPluggedIn { self.flash(.charging(percent: state.percent), for: 3) }
+            if justPluggedIn { self.flash(.charging(percent: state.percent, detail: state.detail), for: 3) }
         }
         volumeMonitor.onChange = { [weak self] level, muted in
             self?.flash(.volume(level: level, muted: muted), for: 1.5)
