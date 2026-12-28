@@ -62,7 +62,7 @@ struct NotchView: View {
         let shape = NotchShape(size: model.isExpanded ? expanded : model.geometry.closedSize(for: model.activity),
                                flare: model.isExpanded ? 12 : 5, radius: model.isExpanded ? 26 : 10)
         ZStack(alignment: .top) {
-            Backdrop(shape: shape, music: model.music, page: model.page, size: expanded, isVisible: model.isExpanded, theme: Settings.theme)
+            Backdrop(shape: shape, music: model.music, size: expanded, isVisible: model.isExpanded, theme: Settings.theme)
             // Always there, only hidden: building it at the moment of opening held up the first frames.
             ExpandedView(model: model, music: model.music, clipboard: model.clipboard)
                 .frame(width: expanded.width, height: expanded.height)
@@ -90,12 +90,11 @@ struct NotchView: View {
     }
 }
 
-/// Dark glass with a soft light in one corner, in the cover's color for music. It is solid black at the top, and all over
+/// Dark glass with a soft light in one corner, in the cover's color. It is the same on every page, so nothing lights up on the way past. It is solid black at the top, and all over
 /// while closed, so it can't be told apart from the real notch.
 private struct Backdrop: View {
     let shape: NotchShape
     @ObservedObject var music: MusicMonitor
-    let page: Page
     let size: CGSize
     let isVisible: Bool
     let theme: Theme
@@ -109,10 +108,7 @@ private struct Backdrop: View {
     private var tint: Color {
         if theme == .album { return music.tint.opacity(music.artwork == nil ? 0.08 : 0.42) }
         if theme == .black { return .clear }
-        switch page {
-        case .music: return music.tint.opacity(music.artwork == nil ? 0.06 : 0.2)
-        case .timer, .today, .clips, .notes, .chat, .tools, .boop: return .white.opacity(0.07)
-        }
+        return music.artwork == nil ? .white.opacity(0.07) : music.tint.opacity(0.2)
     }
 
     var body: some View {
