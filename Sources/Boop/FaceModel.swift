@@ -1,0 +1,94 @@
+import AppKit
+import BoopCore
+
+/// Keeps Boop's mood, gaze and blinking up to date. It only publishes real changes, so an idle face costs nothing.
+@MainActor
+final class FaceModel: ObservableObject {
+    @Published private(set) var mood = Mood.awake
+    @Published private(set) var gaze = CGPoint.zero
+    @Published private(set) var isBlinking = false
+    @Published private(set) var boops = Settings.boops
+
+    private var feelings = Feelings(now: Date())
+    private var bedtime: Timer?
+    private var blinking: Task<Void, Never>?
+
+    func start() {
+        let timer = Timer(timeInterval: 20, repeats: true) { [weak self] _ in
+            Task { @MainActor in self?.refresh() }
+        }
+        timer.tolerance = 10
+        RunLoop.main.add(timer, forMode: .common)
+        bedtime = timer
+        blinking = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: .random(in: 2_500_000_000...6_500_000_000))
+                guard let self, !Task.isCancelled else { return }
+                guard self.mood == .awake || self.mood == .tired else { continue }
+                self.isBlinking = true
+                try? await Task.sleep(nanoseconds: 130_000_000)
+                self.isBlinking = false
+            }
+        }
+    }
+
+    // MARK: What happens to Boop
+
+    func setMusic(playing: Bool) {
+        feelings.isMusicPlaying = playing
+        feelings.stir(now: Date())
+        refresh()
+    }
+
+    func setBattery(_ state: BatteryState) {
+        feelings.batteryPercent = state.percent
+        feelings.isCharging = state.isPluggedIn
+        refresh()
+    }
+
+    func finishTimer() {
+        feelings.finishTimer(now: Date())
+        refresh(again: 6.05)
+    }
+
+    func boop() {
+        feelings.boop(now: Date())
+        boops += 1
+        Settings.boops = boops
+        NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now)
+        if let sound = NSSound(named: "Pop") {
+            sound.volume = 0.25
+            sound.play()
+        }
+        refresh(again: 0.75)
+    }
+
+    /// Called as the pointer moves; `eyes` is where the face is on screen.
+    func look(at pointer: CGPoint, from eyes: CGPoint) {
+        feelings.stir(now: Date())
+        if mood == .asleep { refresh() }
+        let next = Gaze.toward(pointer, from: eyes)
+        if next != gaze { gaze = next }
+    }
+
+    private func refresh() {
+        let next = feelings.mood(at: Date())
+        if next != mood { mood = next }
+    }
+
+    private func refresh(again seconds: TimeInterval) {
+        refresh()
+        Task { [weak self] in
+            try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
+            self?.refresh()
+        }
+    }
+
+    #if DEBUG
+    func setSample(_ mood: Mood, gaze: CGPoint = .zero) {
+        self.mood = mood
+        self.gaze = gaze
+        boops = 12
+    }
+    #endif
+}

@@ -187,7 +187,7 @@ final class NotchModel: ObservableObject {
     #endif
 }
 
-/// All off until chosen, because each needs a permission or sees something private.
+/// Whatever needs a permission or sees something private is off until chosen.
 enum Settings {
     static var replacesPopUps: Bool {
         get { UserDefaults.standard.bool(forKey: "replacesPopUps") }
@@ -196,6 +196,15 @@ enum Settings {
     static var keepsClips: Bool {
         get { UserDefaults.standard.bool(forKey: "keepsClips") }
         set { UserDefaults.standard.set(newValue, forKey: "keepsClips") }
+    }
+    /// On unless turned off, so it is stored the other way round.
+    static var showsFace: Bool {
+        get { !UserDefaults.standard.bool(forKey: "hidesFace") }
+        set { UserDefaults.standard.set(!newValue, forKey: "hidesFace") }
+    }
+    static var boops: Int {
+        get { UserDefaults.standard.integer(forKey: "boops") }
+        set { UserDefaults.standard.set(newValue, forKey: "boops") }
     }
     static var showsNextEvent: Bool {
         get { UserDefaults.standard.bool(forKey: "showsNextEvent") }

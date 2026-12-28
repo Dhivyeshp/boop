@@ -1,0 +1,124 @@
+import BoopCore
+import SwiftUI
+
+/// Boop's face, drawn from plain shapes so it is sharp at any size.
+struct FaceView: View {
+    @ObservedObject var face: FaceModel
+    /// Height of the face; it is half again as wide.
+    let size: CGFloat
+    var color = Color.white
+    /// False while out of sight, so nothing is animated for nobody.
+    var isVisible = true
+    @Environment(\.accessibilityReduceMotion) private var isStill
+
+    var body: some View {
+        Group {
+            if face.mood == .grooving && isVisible && !isStill {
+                TimelineView(.animation(minimumInterval: 1 / 30)) { timeline in
+                    let beat = timeline.date.timeIntervalSinceReferenceDate * .pi / 0.55
+                    features
+                        .rotationEffect(.degrees(sin(beat / 2) * 9))
+                        .offset(y: -abs(sin(beat)) * size * 0.12 + size * 0.05)
+                }
+            } else {
+                features
+            }
+        }
+        .frame(width: size * 1.5, height: size)
+        .scaleEffect(x: isSquished ? 1.22 : 1, y: isSquished ? 0.68 : 1, anchor: .bottom)
+        .animation(isStill ? nil : .spring(response: 0.28, dampingFraction: 0.42), value: isSquished)
+        .animation(.easeInOut(duration: 0.2), value: face.mood)
+        .accessibilityElement()
+        .accessibilityLabel("Boop: \(face.mood.line)")
+    }
+
+    private var isSquished: Bool { face.mood == .booped && !isStill }
+
+    private var features: some View {
+        ZStack {
+            eye(isLeft: true).offset(x: -size * 0.36)
+            eye(isLeft: false).offset(x: size * 0.36)
+            mouth.offset(y: size * 0.33)
+        }
+        .offset(x: gaze.x * size * 0.13, y: -gaze.y * size * 0.09 - size * 0.05)
+        .animation(isStill ? nil : .spring(response: 0.3, dampingFraction: 0.75), value: face.gaze)
+    }
+
+    /// Only an open eye looks around.
+    private var gaze: CGPoint {
+        [.awake, .happy, .tired].contains(face.mood) && !isStill ? face.gaze : .zero
+    }
+
+    private var line: StrokeStyle { StrokeStyle(lineWidth: max(size * 0.095, 1.5), lineCap: .round, lineJoin: .round) }
+
+    @ViewBuilder private func eye(isLeft: Bool) -> some View {
+        switch face.mood {
+        case .awake, .tired:
+            let open = face.mood == .tired ? 0.2 : 0.44
+            Capsule().fill(color)
+                .frame(width: size * 0.23, height: size * (face.isBlinking ? 0.06 : open))
+                .animation(.easeInOut(duration: 0.08), value: face.isBlinking)
+        case .happy, .proud, .grooving:
+            Arc(bend: -1).stroke(color, style: line).frame(width: size * 0.3, height: size * 0.2)
+        case .asleep:
+            Arc(bend: 1).stroke(color.opacity(0.75), style: line).frame(width: size * 0.3, height: size * 0.12)
+        case .booped:
+            Squint().stroke(color, style: line).frame(width: size * 0.22, height: size * 0.3)
+                .scaleEffect(x: isLeft ? 1 : -1)
+        }
+    }
+
+    @ViewBuilder private var mouth: some View {
+        switch face.mood {
+        case .awake, .happy: Arc(bend: 1).stroke(color, style: line).frame(width: size * 0.26, height: size * 0.11)
+        case .proud: Arc(bend: 1).stroke(color, style: line).frame(width: size * 0.42, height: size * 0.18)
+        case .tired: Arc(bend: -1).stroke(color, style: line).frame(width: size * 0.24, height: size * 0.07)
+        case .asleep: Circle().fill(color.opacity(0.75)).frame(width: size * 0.11)
+        case .grooving: Ellipse().fill(color).frame(width: size * 0.2, height: size * 0.17)
+        case .booped: Ellipse().fill(color).frame(width: size * 0.18, height: size * 0.22)
+        }
+    }
+}
+
+/// A shallow curve: a smile when `bend` is 1, a frown or a happy eye when it is -1.
+private struct Arc: Shape {
+    let bend: CGFloat
+
+    func path(in rect: CGRect) -> Path {
+        let ends = bend > 0 ? rect.minY : rect.maxY
+        let middle = bend > 0 ? rect.maxY : rect.minY
+        var path = Path()
+        path.move(to: CGPoint(x: rect.minX, y: ends))
+        path.addQuadCurve(to: CGPoint(x: rect.maxX, y: ends), control: CGPoint(x: rect.midX, y: middle * 2 - ends))
+        return path
+    }
+}
+
+/// An eye squeezed shut: >
+private struct Squint: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        path.move(to: CGPoint(x: rect.minX, y: rect.minY))
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.midY))
+        path.addLine(to: CGPoint(x: rect.minX, y: rect.maxY))
+        return path
+    }
+}
+
+/// Two letters that drift while Boop sleeps.
+struct SnoreView: View {
+    @Environment(\.accessibilityReduceMotion) private var isStill
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 1.6)) { timeline in
+            let isUp = !isStill && Int(timeline.date.timeIntervalSinceReferenceDate / 1.6) % 2 == 0
+            HStack(alignment: .bottom, spacing: 1) {
+                Text("z").font(.system(size: 8, weight: .bold, design: .rounded)).offset(y: isUp ? 0 : 2)
+                Text("z").font(.system(size: 11, weight: .bold, design: .rounded)).offset(y: isUp ? -3 : 0)
+            }
+            .foregroundStyle(.white.opacity(0.6))
+            .animation(.easeInOut(duration: 0.8), value: isUp)
+        }
+        .accessibilityHidden(true)
+    }
+}
