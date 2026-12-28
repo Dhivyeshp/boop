@@ -79,7 +79,7 @@ final class NotchController {
         panel.orderFrontRegardless()
         model.start()
 
-        monitor = NSEvent.addGlobalMonitorForEvents(matching: [.mouseMoved, .leftMouseDown, .leftMouseDragged]) { [weak self] event in
+        monitor = NSEvent.addGlobalMonitorForEvents(matching: [.mouseMoved, .leftMouseDown, .leftMouseDragged, .leftMouseUp]) { [weak self] event in
             let type = event.type
             Task { @MainActor in self?.pointerChanged(type) }
         }
@@ -154,6 +154,9 @@ final class NotchController {
             isDraggingFiles = true
             pointerMoved()
         default:
+        case .leftMouseUp:
+            isDraggingFiles = false
+            model.face.setOffered(false)
             isDraggingFiles = false
             pointerMoved()
         }
@@ -163,6 +166,8 @@ final class NotchController {
         guard !model.isExpanded else { return }
         lookAtPointer()
         guard isOverClosed else {
+            let shape = model.geometry.frame(for: model.geometry.notch), pointer = NSEvent.mouseLocation
+            model.face.setOffered(model.isExpanded || hypot(pointer.x - shape.midX, pointer.y - shape.midY) < 380)
             pendingOpen?.cancel()
             pendingOpen = nil
             return
