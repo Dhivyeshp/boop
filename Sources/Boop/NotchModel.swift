@@ -39,6 +39,7 @@ final class NotchModel: ObservableObject {
     let clipboard = ClipboardMonitor()
     let face = FaceModel()
     let chat = ChatModel()
+    let keepAwake = KeepAwake()
     private let batteryMonitor = BatteryMonitor()
     private let volumeMonitor = VolumeMonitor()
     private let calendar = CalendarMonitor()
@@ -65,7 +66,10 @@ final class NotchModel: ObservableObject {
             let isLow = self.battery.map { BatteryWarning.isDue(from: $0.percent, to: state.percent) } ?? false
             self.battery = state
             self.face.setBattery(state)
-            if isLow && !state.isPluggedIn { self.flash(.lowBattery(percent: state.percent), for: 5) }
+            if isLow && !state.isPluggedIn {
+                self.keepAwake.set(false)
+                self.flash(.lowBattery(percent: state.percent), for: 5)
+            }
             if justPluggedIn { self.flash(.charging(percent: state.percent), for: 3) }
         }
         volumeMonitor.onChange = { [weak self] level, muted in
