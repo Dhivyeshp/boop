@@ -3,11 +3,14 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-swift build -c release --product Boop
+# UNIVERSAL=1 also builds for Intel Macs, which needs the whole Xcode.
+options=(-c release)
+if [ -n "${UNIVERSAL:-}" ]; then options+=(--arch arm64 --arch x86_64); fi
+swift build "${options[@]}" --product Boop
 app="build/Boop.app"
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS"
-cp "$(swift build -c release --show-bin-path)/Boop" "$app/Contents/MacOS/Boop"
+cp "$(swift build "${options[@]}" --show-bin-path)/Boop" "$app/Contents/MacOS/Boop"
 cat > "$app/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">

@@ -38,11 +38,15 @@ jobs:
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
-      - run: ./scripts/build-app.sh
+      - run: UNIVERSAL=1 ./scripts/build-app.sh && lipo -archs build/Boop.app/Contents/MacOS/Boop
       - name: The app starts and stays up
-        run: open build/Boop.app && sleep 5 && pgrep -x Boop
+        run: open build/Boop.app && sleep 6 && pgrep -x Boop && mkdir -p build/first && screencapture -x build/first/launch.png
       - run: ditto -c -k --keepParent build/Boop.app Boop.zip
       - uses: actions/upload-artifact@v4
         with:
           name: Boop
           path: Boop.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: first-launch
+          path: build/first
