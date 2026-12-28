@@ -17,17 +17,19 @@ jobs:
           sudo defaults write com.apple.universalaccess reduceTransparency -bool false || true
           defaults write com.apple.universalaccess reduceTransparency -bool false || true
           defaults read com.apple.universalaccess reduceTransparency || true
-          python3 scripts/fake-claude.py & fake=$!
-          export BOOP_TEST_API=http://127.0.0.1:8787/v1/messages
           for page in music timer clips chat boop; do
-            .build/debug/Boop --demo $page > $page.log & demo=$!
-            sleep $([ $page = chat ] && echo 6 || echo 3)
+            .build/debug/Boop --demo $page & demo=$!
+            sleep 3
             screencapture -x build/snapshots/screen-$page.png || echo "No screen to capture"
             kill $demo
           done
-          kill $fake
-          cat *.log
-          grep -qF "Hello from the notch -> You said **Hello from the notch**, and this came back in pieces. (done)" chat.log
+      - name: Typing and pasting in the notch works
+        run: |
+          BOOP_SEND=1 .build/debug/Boop --demo chat > chat.log & demo=$!
+          for _ in $(seq 20); do grep -q "Chat test" chat.log && break; sleep 0.5; done
+          kill $demo
+          cat chat.log
+          grep -qF "claude.ai/new?q=Hello%20from%20the%20notch" chat.log
       - uses: actions/upload-artifact@v4
         with:
           name: snapshots

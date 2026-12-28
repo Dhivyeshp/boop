@@ -6,14 +6,12 @@ import Foundation
 /// Where the notch is and how big the black shape should be.
 /// Coordinates are AppKit's: the origin is at the bottom left.
 public struct NotchGeometry: Equatable, Sendable {
-    /// The window is always this big: the tallest open notch, with room for the flares and the bounce.
-    public static let windowSize = CGSize(width: 576, height: 340)
+    /// The window is always this big: the open notch, with room for the flares and the bounce.
+    public static let windowSize = CGSize(width: 576, height: 210)
 
-    /// - Parameters:
-    ///   - isTall: for pages with a lot to read
-    ///   - hasEvent: whether there is a line for the next event at the bottom
-    public static func openSize(isTall: Bool = false, hasEvent: Bool = false) -> CGSize {
-        CGSize(width: windowSize.width - 32, height: 158 + (isTall ? 130 : 0) + (hasEvent ? 30 : 0))
+    /// - Parameter hasEvent: whether there is a line for the next event at the bottom
+    public static func openSize(hasEvent: Bool = false) -> CGSize {
+        CGSize(width: windowSize.width - 32, height: 158 + (hasEvent ? 30 : 0))
     }
 
     public let screen: CGRect

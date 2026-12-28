@@ -67,8 +67,6 @@ final class NotchController {
     private var dragCountAtPress = 0
     private var isDraggingFiles = false
     private var leaveTimer: Timer?
-    /// The open notch as it was when the pointer was last on it. A page that is less tall doesn't close it.
-    private var hoveredSize = CGSize.zero
     private var pendingOpen: Task<Void, Never>?
 
     init() {
@@ -97,6 +95,7 @@ final class NotchController {
             }
             return isHandled ? nil : event
         }
+        model.chat.onAsk = { [weak self] in self?.close() }
         // A published value is announced before it is set, so act a moment later.
         pageWatcher = model.$page.dropFirst().removeDuplicates().sink { [weak self] _ in
             Task { @MainActor in self?.pageTurned() }
@@ -180,7 +179,6 @@ final class NotchController {
         guard model.isExpanded, event.window === panel else { return }
         let step: Int
         if event.phase.isEmpty && event.momentumPhase.isEmpty {
-            if isOverLongText(event) { return } // there the wheel is for reading
             // Shift turns a wheel sideways, which scrolls the strip of copied things.
             step = event.scrollingDeltaX == 0 ? swipe.wheel(delta: event.scrollingDeltaY, now: Date()) : 0
         } else {
@@ -206,12 +204,6 @@ final class NotchController {
         return event.scrollingDeltaX < 0 ? visible.maxX < document.frame.maxX - 1 : visible.minX > document.frame.minX + 1
     }
 
-    private func isOverLongText(_ event: NSEvent) -> Bool {
-        guard let hit = panel.contentView?.hitTest(event.locationInWindow),
-              let list = (hit as? NSScrollView) ?? hit.enclosingScrollView, let document = list.documentView else { return false }
-        return document.frame.height > list.documentVisibleRect.height + 1
-    }
-
     // MARK: Opening and closing
 
     /// Going to the chat is a wish to type. Opening the notch by accident while it shows the chat is not,
@@ -224,7 +216,6 @@ final class NotchController {
     private func open() {
         if isDraggingFiles { model.page = .clips }
         model.isExpanded = true
-        hoveredSize = model.openSize
         panel.ignoresMouseEvents = false
         panel.takesKeyboard = model.page == .chat
         NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
@@ -235,16 +226,15 @@ final class NotchController {
 
     private func closeIfPointerLeft() {
         lookAtPointer()
-        let pointer = NSEvent.mouseLocation
-        if model.geometry.isOverOpen(pointer, size: model.openSize) { hoveredSize = model.openSize }
         // Stay open while a button is held: the progress bar may be mid-drag.
         // While typing, only Escape or a click elsewhere closes it.
         guard model.isExpanded, !panel.isKeyWindow, NSEvent.pressedMouseButtons == 0,
-              !model.geometry.isOverOpen(pointer, size: hoveredSize) else { return }
+              !model.geometry.isOverOpen(NSEvent.mouseLocation, size: model.openSize) else { return }
         close()
     }
 
     private func close() {
+        guard model.isExpanded else { return }
         leaveTimer?.invalidate()
         leaveTimer = nil
         panel.ignoresMouseEvents = true

@@ -55,15 +55,15 @@ final class NotchTests: XCTestCase {
     }
 
     func testEveryOpenSizeFitsTheWindow() {
-        let tallest = NotchGeometry.openSize(isTall: true, hasEvent: true)
-        XCTAssertLessThan(tallest.width, NotchGeometry.windowSize.width)
-        XCTAssertLessThan(tallest.height, NotchGeometry.windowSize.height)
+        let largest = NotchGeometry.openSize(hasEvent: true)
+        XCTAssertLessThan(largest.width, NotchGeometry.windowSize.width)
+        XCTAssertLessThan(largest.height, NotchGeometry.windowSize.height)
     }
 
-    func testOnlyATallPageReachesFarDown() {
+    func testOpenNotchForgivesASmallSlip() {
         let geometry = NotchGeometry(screen: CGRect(x: 0, y: 0, width: 1512, height: 982), topInset: 32, leftWidth: 663, rightWidth: 664)
-        let low = CGPoint(x: 756, y: 982 - 250)
-        XCTAssertTrue(geometry.isOverOpen(low, size: NotchGeometry.openSize(isTall: true)))
-        XCTAssertFalse(geometry.isOverOpen(low, size: NotchGeometry.openSize()))
+        let size = NotchGeometry.openSize()
+        XCTAssertTrue(geometry.isOverOpen(CGPoint(x: 756, y: 982 - size.height - 20), size: size))
+        XCTAssertFalse(geometry.isOverOpen(CGPoint(x: 756, y: 982 - size.height - 60), size: size))
     }
 }

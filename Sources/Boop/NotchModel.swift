@@ -28,7 +28,6 @@ final class NotchModel: ObservableObject {
         }
     }
     @Published var page: Page = .music
-    @Published private(set) var hasChat = false
     @Published var isDropTarget = false
     @Published private(set) var activity: Activity = .none
     @Published private(set) var battery: BatteryState?
@@ -49,7 +48,6 @@ final class NotchModel: ObservableObject {
 
     init(geometry: NotchGeometry) {
         self.geometry = geometry
-        chat.onEmptyChange = { [weak self] isEmpty in self?.hasChat = !isEmpty }
     }
 
     func start() {
@@ -78,7 +76,6 @@ final class NotchModel: ObservableObject {
         }
         levelKeys.onKey = { [weak self] key, fine in self?.pressed(key, fine: fine) ?? false }
 
-        chat.start()
         face.start()
         updateFace()
         music.start()
@@ -100,13 +97,7 @@ final class NotchModel: ObservableObject {
         }
     }
 
-    /// The chat grows once there is something to read.
-    var openSize: CGSize { NotchGeometry.openSize(isTall: page == .chat && hasChat, hasEvent: event != nil) }
-
-    /// The room below the tabs, without the line for the next event.
-    func height(of page: Page) -> CGFloat {
-        NotchGeometry.openSize(isTall: page == .chat && hasChat).height - geometry.notch.height - 24
-    }
+    var openSize: CGSize { NotchGeometry.openSize(hasEvent: event != nil) }
 
     /// Moves by one page; false at either end.
     func turnPage(by step: Int) -> Bool {

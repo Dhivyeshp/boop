@@ -15,7 +15,7 @@ Atoll is GPL-licensed, so none of its code or artwork may be copied here.
 - [x] Timer
 - [x] Colors from the album art, and a glass look
 - [x] Swipe between pages
-- [x] Quick Claude chat
+- [x] Ask Claude, answered in the browser
 
 ## Boop itself
 
@@ -111,14 +111,11 @@ The part no other notch app has: Boop is a little character who lives in the not
 - [ ] Caps Lock and keyboard language
 - [ ] Screen recording
 
-## Quick chat
+## Ask Claude
 
 - [ ] A shortcut that opens it ready to type
-- [ ] Copy an answer with one click
 - [ ] Ask about something you copied
-- [ ] Choose the model
-- [ ] Boop looks thoughtful while Claude is answering
-- [ ] What this chat has cost so far
+- [ ] Answers in the notch, if there is a way without an API key
 
 ## Handy tools
 

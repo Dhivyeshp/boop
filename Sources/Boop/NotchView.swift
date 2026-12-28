@@ -84,7 +84,6 @@ struct NotchView: View {
         .animation(Motion.activity, value: model.activity)
         .animation(Motion.activity, value: model.event == nil)
         .animation(.spring(response: 0.36, dampingFraction: 0.86), value: model.page)
-        .animation(.spring(response: 0.36, dampingFraction: 0.86), value: model.hasChat)
     }
 }
 
@@ -254,13 +253,6 @@ private struct ExpandedView: View {
                         .help("Clear")
                         .accessibilityLabel("Clear")
                 }
-                if model.page == .chat && model.hasChat {
-                    Button(action: model.chat.clear) { icon("square.and.pencil") }
-                        .buttonStyle(.plain)
-                        .foregroundStyle(.secondary)
-                        .help("New chat")
-                        .accessibilityLabel("New chat")
-                }
                 if let battery = model.battery {
                     Label("\(battery.percent)%", systemImage: battery.isPluggedIn ? "bolt.fill" : "battery.75")
                         .foregroundStyle(battery.isPluggedIn ? Color.green : Color.secondary)
@@ -273,10 +265,10 @@ private struct ExpandedView: View {
             GeometryReader { proxy in
                 // Side by side, sliding under the notch's outline. The gap keeps neighbors out of sight.
                 let step = proxy.size.width + Self.margin * 2
-                HStack(alignment: .top, spacing: Self.margin * 2) {
+                HStack(spacing: Self.margin * 2) {
                     ForEach(Page.allCases, id: \.self) { page in
                         content(of: page)
-                            .frame(width: proxy.size.width, height: model.height(of: page))
+                            .frame(width: proxy.size.width, height: proxy.size.height)
                             .opacity(page == model.page ? 1 : 0)
                             .allowsHitTesting(page == model.page)
                             .accessibilityHidden(page != model.page)
