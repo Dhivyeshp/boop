@@ -19,7 +19,7 @@ A macOS app that turns the MacBook notch into something useful. Hover over it an
 ## Get it
 
 The site in `site/` has a download button for the latest release and the steps to get past macOS's warning.
-To make a release, push a tag such as `v0.2.0`; GitHub builds the app and attaches `Boop.zip`.
+To make a release, publish one on GitHub with a new tag such as `v0.2.0`, or push the tag; GitHub builds the app and attaches `Boop.zip`.
 
 ## Run it from source
 
