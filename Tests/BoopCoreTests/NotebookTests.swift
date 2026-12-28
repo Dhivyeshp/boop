@@ -58,4 +58,17 @@ final class NotebookTests: XCTestCase {
         XCTAssertEqual(Note(text: "\n  \n  Groceries \nmilk", edited: now).title, "Groceries")
         XCTAssertEqual(Note(text: " \n", edited: now).title, "New note")
     }
+
+    func testSearchAndAppend() {
+        let now = Date(timeIntervalSince1970: 1_000)
+        var book = Notebook(now: now)
+        book.append("Oat milk", now: now)
+        book.append("Lemons", now: now)
+        XCTAssertEqual(book.current.text, "Oat milk\nLemons")
+        book.add(now: now)
+        book.append("Call the dentist", now: now)
+        XCTAssertEqual(book.found("LEMONS milk").count, 1)
+        XCTAssertEqual(book.found("").count, 2)
+        XCTAssertTrue(book.found("nothing").isEmpty)
+    }
 }

@@ -37,6 +37,18 @@ public struct Notebook: Equatable, Sendable {
 
     public var current: Note { notes.first { $0.id == selected } ?? notes[0] }
 
+    /// Notes with every word that was typed, or all of them.
+    public func found(_ search: String) -> [Note] {
+        let words = search.split(whereSeparator: \.isWhitespace)
+        return notes.filter { note in words.allSatisfy { note.text.localizedCaseInsensitiveContains($0) } }
+    }
+
+    /// Puts text at the end of the current note.
+    public mutating func append(_ text: String, now: Date) {
+        let old = current.text
+        write(old.isEmpty || old.hasSuffix("\n") ? old + text : old + "\n" + text, now: now)
+    }
+
     public mutating func write(_ text: String, now: Date) {
         guard let index = notes.firstIndex(where: { $0.id == selected }), notes[index].text != text else { return }
         notes[index].text = text
