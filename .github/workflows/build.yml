@@ -155,13 +155,16 @@ jobs:
           grep -qF 'Drag test: right, opened: true, over AirDrop: true, got: ["Hello from Boop.txt"]' drag.log
       - name: The keyboard goes back without the notch blinking
         run: |
-          open -a TextEdit README.md; sleep 3
+          swiftc scripts/listener.swift -o /tmp/listener
+          /tmp/listener /tmp/heard & other=$!
+          sleep 2
           BOOP_KEYS=1 .build/debug/Boop --demo chat > keys.log & demo=$!
           for _ in $(seq 40); do grep -q "Keyboard test: done" keys.log && break; sleep 0.5; done
-          kill $demo; pkill -x TextEdit || true
+          kill $demo $other
           cat keys.log
-          grep -qxF "Keyboard test: on a page to type on, Boop hears 1" keys.log
-          grep -qxF "Keyboard test: after leaving it, Boop hears 0, is key: false, blinks: 0" keys.log
+          for front in false true; do # typing goes to Boop, then back to the other app
+            grep -qxF "Keyboard test: Boop in front $front, typing here 1 and 0, left 0 and 1, blinks 0, hidden false, visible true" keys.log
+          done
           grep -qxF "Keyboard test: hiding it on purpose, blinks: 1" keys.log # so the test would see one
       - name: Typing and pasting in the notch works
         run: |

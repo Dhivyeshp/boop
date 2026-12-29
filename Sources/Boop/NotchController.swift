@@ -16,12 +16,19 @@ final class NotchPanel: NSPanel {
         level = NSWindow.Level(rawValue: NSWindow.Level.mainMenu.rawValue + 3)
         collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary, .ignoresCycle]
         ignoresMouseEvents = true
+        canHide = false
     }
 
     /// Whether typing goes here after a click. Only pages to type on need that; elsewhere a click must leave the keyboard alone.
     var takesKeyboard = false {
         didSet {
             guard oldValue, !takesKeyboard, isKeyWindow else { return }
+            // Just opened, or after its settings were closed, Boop is the app in use itself. Then it steps aside for the one before it.
+            if NSWorkspace.shared.frontmostApplication == .current, !NSApp.windows.contains(where: { $0.isVisible && $0.styleMask.contains(.titled) }) {
+                NSApp.hide(nil) // the notch itself stays
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { NSApp.unhideWithoutActivation() }
+                return
+            }
             // The keyboard only goes back to the app in use when the window that has it leaves the screen.
             // An invisible one takes it and leaves, so that the notch itself never blinks.
             handBack.setFrameOrigin(frame.origin)
@@ -92,10 +99,19 @@ final class NotchController {
     private var swipe = PageSwipe()
     private let dragBoard = NSPasteboard(name: .drag)
     private var dragCountAtPress = 0
+    private var returning: Task<Void, Never>?
     private var isDraggingFiles = false {
         didSet {
             guard isDraggingFiles != oldValue else { return }
-            if isDraggingFiles { OwnSpace.release(panel) } else { OwnSpace.hold(panel) }
+            returning?.cancel()
+            returning = nil
+            guard !isDraggingFiles else { return OwnSpace.release(panel) }
+            // The button is up before the files arrive, and a window that moves in between never gets them.
+            returning = Task { [weak self] in
+                try? await Task.sleep(nanoseconds: 1_000_000_000)
+                guard let self, !Task.isCancelled else { return }
+                OwnSpace.hold(self.panel)
+            }
         }
     }
     private var leaveTimer: Timer?

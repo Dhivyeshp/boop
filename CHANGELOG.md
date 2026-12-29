@@ -3,6 +3,7 @@
 ## 0.6.0
 
 - Drop files on the notch to hold on to them, or on its right side to send them by AirDrop
+- Typing goes back to your app after the chat or notes, also right after opening Boop
 - Files can be dropped on the notch again, which 0.5.3 broke
 - Quick file fixes: make photos and videos smaller, turn pictures into a PDF or JPG, or zip anything, from the three dots on a file
 - Boop levels up: finished focus rounds and days in a row earn a flower, beanie, halo, bow tie, wizard hat and top hat
