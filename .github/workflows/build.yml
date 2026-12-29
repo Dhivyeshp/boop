@@ -103,6 +103,55 @@ jobs:
           cat camera.log
           [ "$(grep -c "picture true.*problem none" camera.log)" = 6 ]
           grep -qxF "Camera test: without a camera on false, problem No camera found" camera.log
+      - name: Files are shrunk, converted and zipped
+        run: |
+          mkdir -p /tmp/files /tmp/out
+          sips -s format png -Z 2400 "$(ls /System/Library/Desktop\ Pictures/*.heic | head -1)" --out /tmp/files/photo.png > /dev/null
+          sips -s format heic /tmp/files/photo.png --out /tmp/files/phone.heic > /dev/null
+          sips -s format jpeg /tmp/files/photo.png --out /tmp/files/upright.jpg > /dev/null
+          echo "Hello" > /tmp/files/words.txt
+          screencapture -x -V 3 /tmp/files/film.mov
+          ls -l /tmp/files
+          BOOP_FILES=/tmp/files .build/debug/Boop --demo clips > files.log & demo=$!
+          for _ in $(seq 160); do grep -q "File test: done" files.log && break; sleep 0.5; done
+          cat files.log
+          grep -q "File test: done" files.log
+          if grep "didn't work\|never ended" files.log; then exit 1; fi
+          # What was made is what it says it is.
+          made() { grep "File test: $1 | $2 |" files.log | sed 's/.*| //'; }
+          file "$(made phone.heic jpg)" | tee /dev/stderr | grep -q "JPEG image"
+          file "$(made photo.png pdf)" | tee /dev/stderr | grep -q "PDF document"
+          file "$(made photo.png shrink)" "$(made film.mov zip)"
+          unzip -l "$(made words.txt zip)" | grep -q words.txt
+          unzip -Z1 "$(made "film.mov + 4" zip)" | sort | tee /dev/stderr > inside.txt
+          ls /tmp/files | sort | diff - inside.txt # those and no hidden extras
+          unzip -p "$(made words.txt zip)" words.txt | grep -qx Hello
+          [ "$(stat -f %z "$(made photo.png shrink)")" -lt "$(stat -f %z /tmp/files/photo.png)" ]
+          kill $demo
+      - name: Claude Code's settings survive being changed
+        run: |
+          export CLAUDE_CONFIG_DIR=/tmp/claude-settings
+          .build/debug/Boop --hooks on | tee /dev/stderr | grep -q "isn't on this Mac"
+          mkdir $CLAUDE_CONFIG_DIR; file=$CLAUDE_CONFIG_DIR/settings.json
+          echo '{"hooks": {"Stop": [{"hooks": [{"command": "say done", "type": "command"}]}]}, "model": "opus", "off": false}' > $file
+          chmod 600 $file; cp $file before.json
+          .build/debug/Boop --hooks on | tee /dev/stderr | grep -qx "Hooks on: true"
+          cat $file; cmp before.json $CLAUDE_CONFIG_DIR/settings.before-boop.json
+          [ "$(stat -f %Lp $file)" = 600 ]
+          python3 -c 'import json, sys; [print(h["command"]) for g in json.load(open(sys.argv[1]))["hooks"].values() for e in g for h in e["hooks"] if "boop:" in h["command"]]' $file > hooks.txt
+          [ "$(wc -l < hooks.txt)" -eq 3 ]
+          while read -r hook; do sh -c "$hook"; done < hooks.txt # fine without Boop running
+          .build/debug/Boop --hooks off | tee /dev/stderr | grep -qx "Hooks on: false"
+          python3 -c 'import json; assert json.load(open("before.json")) == json.load(open("'$file'"))'
+          echo '// mine {' > $file
+          .build/debug/Boop --hooks on | tee /dev/stderr | grep -q "left it alone"; grep -qx '// mine {' $file
+      - name: A file is dragged from the tour to the notch
+        run: |
+          BOOP_DRAG=1 .build/debug/Boop > drag.log 2>&1 & demo=$!
+          for _ in $(seq 50); do grep -q "Drag test: done" drag.log && break; sleep 0.5; [ -f build/snapshots/drag.png ] || ! grep -q "left" drag.log || screencapture -x build/snapshots/drag.png; done
+          kill $demo; cat drag.log
+          grep -qF 'Drag test: left, opened: true, over AirDrop: false, got: ["Hello from Boop.txt"], new tiles: 1' drag.log
+          grep -qF 'Drag test: right, opened: true, over AirDrop: true, got: ["Hello from Boop.txt"]' drag.log
       - name: The keyboard goes back without the notch blinking
         run: |
           open -a TextEdit README.md; sleep 3
@@ -157,6 +206,24 @@ jobs:
         run: |
           open "boop://show?text=Hello+from+a+script&symbol=hammer.fill&seconds=10"; sleep 2
           screencapture -x build/first/message.png
+          pgrep -x Boop
+      - name: Claude Code's hook shows a message
+        run: |
+          sleep 8
+          sh -c 'pgrep -xq Boop && open -g "boop://claude?did=approve" || true'; sleep 2
+          screencapture -x build/first/claude.png
+          pgrep -x Boop
+      - name: A long command shows in the notch
+        run: |
+          sleep 10
+          mkdir -p /tmp/shell
+          sed -n '/^cat >> ~/,/^BOOP$/p' docs/SCRIPTS.md > setup.sh; HOME=/tmp/shell sh setup.sh; cat /tmp/shell/.zshrc
+          zsh -c 'source /tmp/shell/.zshrc; boop sleep 6; echo "ended $?"; boop sh -c "sleep 4; exit 3"; echo "ended $?"' > ended.txt &
+          for shot in running done running-again failed; do
+            case $shot in running) sleep 3.5;; done) sleep 4.5;; *) sleep 4;; esac
+            screencapture -x build/first/task-$shot.png
+          done
+          wait; cat ended.txt; printf 'ended 0\nended 3\n' | diff - ended.txt
           pgrep -x Boop
       - name: Opening Boop again shows the settings
         run: |
