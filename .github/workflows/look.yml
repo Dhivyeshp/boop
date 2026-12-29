@@ -1,0 +1,123 @@
+name: Look
+'on': push
+jobs:
+  look:
+    runs-on: macos-15
+    steps:
+    - uses: actions/checkout@v4
+    - run: swift build 2>&1 | grep "error:" | sort -u; swift build > /dev/null 2>&1;
+        mkdir -p build/snapshots
+    - name: A file is dragged from the tour to the notch
+      run: 'BOOP_DRAG=1 .build/debug/Boop > drag.log 2>&1 & demo=$!
+
+        for _ in $(seq 90); do grep -q "Drag test: done" drag.log && break; sleep
+        0.5; [ -f build/snapshots/drag.png ] || ! grep -q "left" drag.log || screencapture
+        -x build/snapshots/drag.png; done
+
+        kill $demo; cat drag.log
+
+        grep -qF ''Drag test: left, opened: true, over AirDrop: false, got: ["Hello
+        from Boop.txt"], new tiles: 1'' drag.log
+
+        grep -qF ''Drag test: right, opened: true, over AirDrop: true, got: ["Hello
+        from Boop.txt"]'' drag.log
+
+        '
+      if: always()
+    - name: A file is dragged from the tour to the notch
+      run: 'BOOP_DRAG=1 .build/debug/Boop > drag.log 2>&1 & demo=$!
+
+        for _ in $(seq 90); do grep -q "Drag test: done" drag.log && break; sleep
+        0.5; [ -f build/snapshots/drag.png ] || ! grep -q "left" drag.log || screencapture
+        -x build/snapshots/drag.png; done
+
+        kill $demo; cat drag.log
+
+        grep -qF ''Drag test: left, opened: true, over AirDrop: false, got: ["Hello
+        from Boop.txt"], new tiles: 1'' drag.log
+
+        grep -qF ''Drag test: right, opened: true, over AirDrop: true, got: ["Hello
+        from Boop.txt"]'' drag.log
+
+        '
+      if: always()
+    - name: A file is dragged from the tour to the notch
+      run: 'BOOP_DRAG=1 .build/debug/Boop > drag.log 2>&1 & demo=$!
+
+        for _ in $(seq 90); do grep -q "Drag test: done" drag.log && break; sleep
+        0.5; [ -f build/snapshots/drag.png ] || ! grep -q "left" drag.log || screencapture
+        -x build/snapshots/drag.png; done
+
+        kill $demo; cat drag.log
+
+        grep -qF ''Drag test: left, opened: true, over AirDrop: false, got: ["Hello
+        from Boop.txt"], new tiles: 1'' drag.log
+
+        grep -qF ''Drag test: right, opened: true, over AirDrop: true, got: ["Hello
+        from Boop.txt"]'' drag.log
+
+        '
+      if: always()
+    - name: A file is dragged from the tour to the notch
+      run: 'BOOP_DRAG=1 .build/debug/Boop > drag.log 2>&1 & demo=$!
+
+        for _ in $(seq 90); do grep -q "Drag test: done" drag.log && break; sleep
+        0.5; [ -f build/snapshots/drag.png ] || ! grep -q "left" drag.log || screencapture
+        -x build/snapshots/drag.png; done
+
+        kill $demo; cat drag.log
+
+        grep -qF ''Drag test: left, opened: true, over AirDrop: false, got: ["Hello
+        from Boop.txt"], new tiles: 1'' drag.log
+
+        grep -qF ''Drag test: right, opened: true, over AirDrop: true, got: ["Hello
+        from Boop.txt"]'' drag.log
+
+        '
+      if: always()
+    - name: A file is dragged from the tour to the notch
+      run: 'BOOP_DRAG=1 .build/debug/Boop > drag.log 2>&1 & demo=$!
+
+        for _ in $(seq 90); do grep -q "Drag test: done" drag.log && break; sleep
+        0.5; [ -f build/snapshots/drag.png ] || ! grep -q "left" drag.log || screencapture
+        -x build/snapshots/drag.png; done
+
+        kill $demo; cat drag.log
+
+        grep -qF ''Drag test: left, opened: true, over AirDrop: false, got: ["Hello
+        from Boop.txt"], new tiles: 1'' drag.log
+
+        grep -qF ''Drag test: right, opened: true, over AirDrop: true, got: ["Hello
+        from Boop.txt"]'' drag.log
+
+        '
+      if: always()
+    - name: A file is dragged from the tour to the notch
+      run: 'BOOP_DRAG=1 .build/debug/Boop > drag.log 2>&1 & demo=$!
+
+        for _ in $(seq 90); do grep -q "Drag test: done" drag.log && break; sleep
+        0.5; [ -f build/snapshots/drag.png ] || ! grep -q "left" drag.log || screencapture
+        -x build/snapshots/drag.png; done
+
+        kill $demo; cat drag.log
+
+        grep -qF ''Drag test: left, opened: true, over AirDrop: false, got: ["Hello
+        from Boop.txt"], new tiles: 1'' drag.log
+
+        grep -qF ''Drag test: right, opened: true, over AirDrop: true, got: ["Hello
+        from Boop.txt"]'' drag.log
+
+        '
+      if: always()
+    - if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: snapshots${{ matrix.n }}
+        path: build/snapshots
+    strategy:
+      fail-fast: false
+      matrix:
+        n:
+        - 1
+        - 2
+        - 3
