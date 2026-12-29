@@ -454,6 +454,12 @@ private struct FileDrop: DropDelegate {
     func performDrop(info: DropInfo) -> Bool {
         let providers = info.itemProviders(for: [.fileURL]), isForAirDrop = model.isOverAirDrop
         model.isDropTarget = false
+        // What is being dragged can be read right away. Providers may take a while, or never answer.
+        let urls = NSPasteboard(name: .drag).readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL] ?? []
+        if !urls.isEmpty {
+            model.take(urls, forAirDrop: isForAirDrop)
+            return true
+        }
         guard !providers.isEmpty else { return false }
         Task { @MainActor in
             var files: [URL] = []
