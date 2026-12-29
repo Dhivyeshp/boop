@@ -33,6 +33,7 @@ The part no other notch app has: Boop is a little character who lives in the not
 - [x] Tickling: something special after many boops in a row
 - [x] Excited when a file is dragged close
 - [x] Glances around, hops and tilts when nothing is going on
+- [x] Levels, and things to wear earned by focusing
 - [x] An off switch, and stillness when Reduce Motion is on
 
 ## Foundations
@@ -104,6 +105,8 @@ The part no other notch app has: Boop is a little character who lives in the not
 - [x] Drag several files out at once
 - [x] Apps to ignore
 - [x] Optionally keep items after quitting
+- [x] Shrink, convert and zip
+- [x] Drop straight onto AirDrop
 
 ## Alerts beside the camera
 
@@ -114,6 +117,8 @@ The part no other notch app has: Boop is a little character who lives in the not
 - [x] Battery level of headphones, mouse and keyboard
 - [x] Going offline and coming back
 - [x] Caps Lock and keyboard language
+- [x] Builds and other long commands
+- [x] Claude Code is done or waits for an OK
 - [ ] Screen recording: macOS has no public way to tell
 
 ## Ask Claude

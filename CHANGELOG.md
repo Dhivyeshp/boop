@@ -1,5 +1,14 @@
 # What's new
 
+## 0.6.0
+
+- Drop files on the notch to hold on to them, or on its right side to send them by AirDrop
+- Quick file fixes: make photos and videos smaller, turn pictures into a PDF or JPG, or zip anything, from the three dots on a file
+- Boop levels up: finished focus rounds and days in a row earn a flower, beanie, halo, bow tie, wizard hat and top hat
+- Boop perks up when Claude Code is done or needs your OK. Turn it on in Settings > Alerts
+- Builds and other long commands count along in the notch. Settings > Alerts has the setup to paste
+- The welcome tour lets you hand Boop a file, and shows more of what it can do
+
 ## 0.5.3
 
 - The mirror works every time you open it, not only the first

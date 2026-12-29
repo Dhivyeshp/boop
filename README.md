@@ -39,6 +39,11 @@ To remove it, quit Boop from the menu bar and drag it to the Trash.
 - **Music** from Apple Music and Spotify: play, skip, shuffle, volume and speakers. You can turn on lyrics and swiping to skip.
 - **Beside the camera**: the song, a running timer, your next event, volume, headphones connecting, charging and low battery.
   It can replace the macOS volume and brightness pop-ups too.
+- **A place for files**: drag anything onto the notch and drag it out later in another app, or drop it on AirDrop. The three dots on a file
+  make it smaller, turn pictures into a PDF or JPG, or zip it. The original stays as it is.
+- **Levels and hats**: finished focus rounds earn Boop a flower, a beanie, a wizard hat and more.
+- **Builds**: write `boop` in front of a long command, and the notch counts along and says how it went. [How to set it up](docs/SCRIPTS.md).
+- **Claude Code alerts**: Boop perks up when Claude Code is done or needs your OK. Turn it on in the settings, under Alerts.
 - **Ask Claude**: type a question in the notch and it opens in the Claude app, or in your browser. No API key.
 - **Easy on the battery**: nothing is drawn in 3D while the notch is closed, and Boop stays still in Low Power Mode.
 - **For everyone**: controls are named for VoiceOver, and Boop follows Reduce Motion, Reduce Transparency and Increase Contrast.
@@ -60,7 +65,9 @@ A question for Claude is handed to the Claude app as a link. Without the app it 
 Your calendar and reminders are only read on this Mac.
 Copied things stay in memory, are gone when Boop quits, and skip whatever a password manager marks as private, as well as apps you choose.
 Your settings and notes are stored on disk, and copied text and files too if you turn that on. They are in
-`~/Library/Application Support/Boop`, unencrypted. The mirror records nothing. The count of Claude Code tokens is off until you turn it on, and only
+`~/Library/Application Support/Boop`, unencrypted. Files you shrink or convert are changed on this Mac, and the copies wait in a temporary folder until you drag them out.
+The Claude Code alerts add three hooks to its settings file, which only open a link to Boop. Switching the alerts off removes them.
+The mirror records nothing. The count of Claude Code tokens is off until you turn it on, and only
 reads the logs on this Mac.
 
 <details>
@@ -72,6 +79,7 @@ reads the logs on this Mac.
 - Brightness covers the built-in display only, through a macOS call Apple doesn't document, so an update may stop it.
 - Music from browsers and other apps isn't shown: macOS has no public API for it.
 - Microphones that are part of a headset or other device that also plays sound aren't noticed: macOS only says that the whole device is running.
+- Claude Code sessions that run in the cloud can't tell Boop when they are done.
 - Changes of the Focus mode aren't shown: reading it would need access to the whole disk.
 - Updates are checked against the SHA-256 that GitHub publishes, over a secure connection. They aren't signed with a separate key.
   If macOS doesn't let Boop replace itself, the download page opens instead.
