@@ -3,7 +3,7 @@ import Foundation
 /// Everything about how Boop looks that can be chosen.
 public struct Outfit: Equatable, Sendable {
     public enum Ears: String, CaseIterable, Sendable { case none, bear, cat, bunny }
-    public enum Extra: String, CaseIterable, Sendable { case none, bow, partyHat, crown, glasses, headphones }
+    public enum Extra: String, CaseIterable, Sendable { case none, bow, partyHat, crown, glasses, headphones, flower, beanie, halo, bowTie, wizardHat, topHat }
 
     public static let usualEyes = Tint(red: 0.05, green: 0.78, blue: 0.76)
     public static let usualExtra = Tint(red: 0.95, green: 0.3, blue: 0.36)
@@ -32,11 +32,11 @@ public struct Outfit: Equatable, Sendable {
     }
 
     /// Something else altogether, for those who like to be surprised.
-    public static func random(using generator: inout some RandomNumberGenerator) -> Outfit {
+    public static func random(from wardrobe: [Extra], using generator: inout some RandomNumberGenerator) -> Outfit {
         func color(_ saturation: ClosedRange<Double>, _ brightness: ClosedRange<Double>) -> Tint {
             Tint(hue: .random(in: 0..<1, using: &generator), saturation: .random(in: saturation, using: &generator), brightness: .random(in: brightness, using: &generator))
         }
         return Outfit(fur: color(0.12...0.55, 0.8...1), eyes: color(0.6...1, 0.55...0.9), ears: Ears.allCases.randomElement(using: &generator)!,
-                      extra: Extra.allCases.randomElement(using: &generator)!, extraColor: color(0.55...0.85, 0.75...1))
+                      extra: wardrobe.randomElement(using: &generator) ?? .none, extraColor: color(0.55...0.85, 0.75...1))
     }
 }

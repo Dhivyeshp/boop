@@ -37,7 +37,8 @@ final class OutfitTests: XCTestCase {
 
     func testRandomOnesDiffer() {
         var generator = SystemRandomNumberGenerator()
-        XCTAssertNotEqual(Outfit.random(using: &generator), Outfit.random(using: &generator))
+        XCTAssertNotEqual(Outfit.random(from: [.none, .bow], using: &generator), Outfit.random(from: [.none, .bow], using: &generator))
+        for _ in 0..<50 { XCTAssertTrue([.none, .bow].contains(Outfit.random(from: [.none, .bow], using: &generator).extra)) }
     }
 
     func testHues() {
