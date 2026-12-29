@@ -375,13 +375,26 @@ enum Snapshots {
                 watch.invalidate()
                 return missing
             }
+            /// What the listener, an app of its own, has heard so far.
+            func heardThere() -> Int { (try? String(contentsOfFile: "/tmp/heard", encoding: .utf8)).flatMap { Int($0) } ?? -1 }
             await pause(2)
-            panel.takesKeyboard = true
-            panel.makeKey()
-            await pause(0.5)
-            print("Keyboard test: on a page to type on, Boop hears \(await type())")
-            let missing = await blinks { panel.takesKeyboard = false }
-            print("Keyboard test: after leaving it, Boop hears \(await type()), is key: \(panel.isKeyWindow), blinks: \(missing)")
+            for isInFront in [false, true] {
+                if isInFront {
+                    NSApp.activate(ignoringOtherApps: true)
+                } else {
+                    NSWorkspace.shared.runningApplications.first { $0.localizedName == "listener" }?.activate(options: .activateIgnoringOtherApps)
+                }
+                await pause(1)
+                let wasInFront = NSWorkspace.shared.frontmostApplication == .current, start = heardThere()
+                panel.takesKeyboard = true
+                panel.makeKey()
+                await pause(0.5)
+                let here = await type(), there = heardThere()
+                let missing = await blinks { panel.takesKeyboard = false }
+                let after = await type()
+                print("Keyboard test: Boop in front \(wasInFront), typing here \(here) and \(there - start), left \(after) and \(heardThere() - there), "
+                    + "blinks \(missing), hidden \(NSApp.isHidden), visible \(panel.isVisible)")
+            }
             // The way it used to be done, to know that a blink would be seen.
             let old = await blinks {
                 panel.orderOut(nil)
