@@ -210,6 +210,8 @@ private struct ClosedView: View {
         case .songTitle: return 11
         case .download: return 12
         case .notice: return 13
+        case .says: return 14
+        case .task: return 15
         }
     }
 
@@ -229,6 +231,8 @@ private struct ClosedView: View {
         case .songTitle: ArtworkView(image: music.artwork, radius: 5).frame(width: 22, height: 22)
         case .download: Image(systemName: "arrow.down.circle.fill")
         case let .notice(symbol, _): Image(systemName: symbol).modifier(Ringing())
+        case .task: Image(systemName: "hammer.fill")
+        case .says: if showsFace { FaceView(face: face, size: 18) } else { Image(systemName: "sparkles").modifier(Ringing()) }
         }
     }
 
@@ -259,7 +263,12 @@ private struct ClosedView: View {
         case let .headphones(name): words(name)
         case let .songTitle(title): words(title)
         case let .download(_, size): words(size).monospacedDigit()
-        case let .notice(_, text): words(text)
+        case let .notice(_, text), let .says(text): words(text)
+        case let .task(name, start):
+            TimelineView(.periodic(from: start, by: 1)) { timeline in
+                Text(LiveTask.label(from: start, to: timeline.date)).font(.system(size: 11, weight: .medium)).monospacedDigit()
+            }
+            .accessibilityLabel("\(name) is running")
         }
     }
 
@@ -371,6 +380,8 @@ private struct ExpandedView: View {
 
     static let margin: CGFloat = 20
 
+    @State private var width: CGFloat = 0
+
     var body: some View {
         VStack(spacing: 8) {
             HStack(spacing: 1) { // either side of the camera
@@ -413,36 +424,83 @@ private struct ExpandedView: View {
         }
         .padding(.horizontal, Self.margin)
         .padding(.bottom, 16)
-        .overlay { if model.isDropTarget { DropHint(top: model.geometry.notch.height) } }
+        .overlay { if model.isDropTarget { DropHint(top: model.geometry.notch.height, isOverAirDrop: model.isOverAirDrop) } }
         .foregroundStyle(.white)
         .contentShape(Rectangle())
-        .onDrop(of: [.fileURL], isTargeted: $model.isDropTarget) { providers in
+        .background(GeometryReader { space in
+            Color.clear.onAppear { width = space.size.width }.onChange(of: space.size.width) { width = $0 }
+        })
+        .onDrop(of: [.fileURL], delegate: FileDrop(model: model, width: width))
+    }
+}
+
+/// Takes files: on the left to hold on to them, on the right to send them straight away.
+private struct FileDrop: DropDelegate {
+    let model: NotchModel
+    let width: CGFloat
+
+    func dropEntered(info: DropInfo) {
+        look(at: info)
+        model.isDropTarget = true
+    }
+
+    func dropUpdated(info: DropInfo) -> DropProposal? {
+        look(at: info)
+        return DropProposal(operation: .copy)
+    }
+
+    func dropExited(info: DropInfo) { model.isDropTarget = false }
+
+    func performDrop(info: DropInfo) -> Bool {
+        let providers = info.itemProviders(for: [.fileURL]), isForAirDrop = model.isOverAirDrop
+        model.isDropTarget = false
+        guard !providers.isEmpty else { return false }
+        Task { @MainActor in
+            var files: [URL] = []
             for provider in providers {
-                _ = provider.loadObject(ofClass: URL.self) { url, _ in
-                    guard let url, url.isFileURL else { return }
-                    Task { @MainActor in model.clipboard.add(file: url) }
-                }
+                let file = await withCheckedContinuation { done in _ = provider.loadObject(ofClass: URL.self) { url, _ in done.resume(returning: url) } }
+                if let file, file.isFileURL { files.append(file) }
             }
-            model.page = .clips
-            return true
+            model.take(files, forAirDrop: isForAirDrop)
         }
+        return true
+    }
+
+    private func look(at info: DropInfo) {
+        let isOver = info.location.x > width * (1 - DropHint.airDropShare)
+        if model.isOverAirDrop != isOver { model.isOverAirDrop = isOver }
     }
 }
 
 private struct DropHint: View {
+    static let airDropShare = 0.36
     let top: CGFloat
+    let isOverAirDrop: Bool
 
     var body: some View {
-        Label("Drop to keep here", systemImage: "arrow.down.doc.fill")
-            .font(.system(size: 13, weight: .semibold))
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background {
-                RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color(white: 0.12).opacity(0.94))
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .strokeBorder(.white.opacity(0.5), style: StrokeStyle(lineWidth: 1.5, dash: [6, 4]))
+        GeometryReader { space in
+            HStack(spacing: 8) {
+                zone("Drop to hold on to it", "tray.and.arrow.down.fill", isChosen: !isOverAirDrop)
+                zone("AirDrop", "dot.radiowaves.left.and.right", isChosen: isOverAirDrop).frame(width: space.size.width * Self.airDropShare)
             }
-            .padding(EdgeInsets(top: top + 6, leading: 14, bottom: 14, trailing: 14))
-            .allowsHitTesting(false)
+        }
+        .background(Color.black.padding(-8)) // or the page shows through
+        .padding(EdgeInsets(top: top + 6, leading: 14, bottom: 14, trailing: 14))
+        .allowsHitTesting(false)
+    }
+
+    private func zone(_ title: String, _ symbol: String, isChosen: Bool) -> some View {
+        VStack(spacing: 7) {
+            Image(systemName: symbol).font(.system(size: 20))
+            Text(title).font(.system(size: 13, weight: .semibold))
+        }
+        .opacity(isChosen ? 1 : 0.55)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background {
+            RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color(white: isChosen ? 0.24 : 0.1))
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .strokeBorder(.white.opacity(isChosen ? 0.8 : 0.3), style: StrokeStyle(lineWidth: 1.5, dash: [6, 4]))
+        }
     }
 }
 
@@ -456,7 +514,7 @@ private extension ExpandedView {
         case .tools: ToolsView(model: model, tools: model.tools, isVisible: model.isExpanded && model.page == .tools)
         case .notes: NotesView(notes: model.notes)
         case .chat: ChatView(chat: model.chat)
-        case .boop: BoopPage(face: model.face, isVisible: model.isExpanded && model.page == .boop)
+        case .boop: BoopPage(face: model.face, time: model.time, isVisible: model.isExpanded && model.page == .boop)
         }
     }
 

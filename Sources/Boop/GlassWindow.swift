@@ -4,7 +4,7 @@ import SwiftUI
 /// One of Boop's own windows, such as the welcome tour: dark glass, with nothing in the title bar.
 @MainActor
 final class GlassWindow: NSObject, NSWindowDelegate {
-    static let tourSize = CGSize(width: 480, height: 540)
+    static let tourSize = CGSize(width: 480, height: 590)
     static let settingsSize = CGSize(width: 640, height: 560)
 
     private let title: String

@@ -16,6 +16,10 @@ struct BoopApp {
             Snapshots.compare(URL(fileURLWithPath: CommandLine.arguments[flag + 1]), with: URL(fileURLWithPath: CommandLine.arguments[flag + 2]))
             return
         }
+        if let flag = CommandLine.arguments.firstIndex(of: "--hooks"), CommandLine.arguments.count > flag + 1 {
+            Snapshots.tryHooks(CommandLine.arguments[flag + 1] == "on")
+            return
+        }
         if CommandLine.arguments.contains("--try-update") { Snapshots.tryUpdate() }
         if let flag = CommandLine.arguments.firstIndex(of: "--demo"), CommandLine.arguments.count > flag + 1 {
             let app = NSApplication.shared
@@ -43,6 +47,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     /// Links such as boop://show?text=Hello, from other apps and scripts.
     func application(_ application: NSApplication, open urls: [URL]) {
+        urls.forEach { controller?.model.follow($0) }
+        urls.compactMap(AssistantNews.init).suffix(1).forEach { controller?.model.show($0) }
         urls.compactMap(OutsideNotice.init).prefix(1).forEach { controller?.model.show($0) }
     }
 
@@ -64,6 +70,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(NSMenuItem(title: "Quit Boop", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
         item.menu = menu
         statusItem = item
+        #if DEBUG
+        if ProcessInfo.processInfo.environment["BOOP_DRAG"] != nil, let model = controller?.model {
+            welcome.show { close in WelcomeView(model: model, step: .give, finish: close) }
+            Snapshots.tryDrag(model)
+            return
+        }
+        #endif
         if !Settings.hasSeenWelcome { showWelcome() }
         if CommandLine.arguments.contains("--update"), let updater = controller?.model.updater {
             Task {

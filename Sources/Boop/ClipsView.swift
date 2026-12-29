@@ -70,7 +70,7 @@ struct ClipsView: View {
 
 private struct ClipTile: View {
     let clip: Clip
-    let clipboard: ClipboardMonitor
+    @ObservedObject var clipboard: ClipboardMonitor
     let ask: (String) -> Void
     let note: (String) -> Void
     @State private var isHovered = false
@@ -81,10 +81,16 @@ private struct ClipTile: View {
             .frame(width: 88, height: 88)
             .background(GlassPane(shape: RoundedRectangle(cornerRadius: 12, style: .continuous), strength: isHovered ? 1.4 : 0.9))
             .overlay {
-                if wasCopied {
+                if wasCopied || isWorking || result != nil {
                     ZStack {
                         Color.black.opacity(0.65)
-                        Label("Copied", systemImage: "checkmark").font(.system(size: 11, weight: .semibold))
+                        if isWorking {
+                            ProgressView().controlSize(.small)
+                        } else if let result {
+                            Text(result).font(.system(size: 11, weight: .semibold)).multilineTextAlignment(.center).padding(6)
+                        } else {
+                            Label("Copied", systemImage: "checkmark").font(.system(size: 11, weight: .semibold))
+                        }
                     }
                 }
             }
@@ -117,6 +123,18 @@ private struct ClipTile: View {
                     .accessibilityLabel(clip.isPinned ? "Unpin" : "Pin")
                 }
             }
+            .overlay(alignment: .bottomTrailing) {
+                if !clip.isText, !isWorking, result == nil {
+                    Menu {
+                        Button("AirDrop") { ClipSharing.shared.airDrop(clip) }
+                        fixButtons
+                    } label: { Image(systemName: "ellipsis").font(.system(size: 10, weight: .semibold)) }
+                        .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+                        .frame(width: 20, height: 20).background(Circle().fill(.black.opacity(0.55))).padding(4)
+                        .opacity(isHovered ? 1 : 0)
+                        .help("AirDrop, shrink, convert or zip").accessibilityLabel("AirDrop, shrink, convert or zip")
+                }
+            }
             .onHover { isHovered = $0 }
             .contextMenu { menu }
             .help(clip.title)
@@ -126,6 +144,15 @@ private struct ClipTile: View {
             .accessibilityValue(clip.isPinned ? "Pinned" : "")
             .accessibilityAction(named: clip.isPinned ? "Unpin" : "Pin") { clipboard.togglePin(clip) }
             .accessibilityAction(named: "Remove") { clipboard.remove(clip) }
+            .accessibilityActions { fixButtons }
+    }
+
+    private var isWorking: Bool { clipboard.working.contains(clip.id) }
+    private var result: String? { clipboard.results[clip.id] }
+    private var fixes: [FileFix] { clipboard.fixes(for: clip) }
+
+    private var fixButtons: some View {
+        ForEach(fixes, id: \.self) { fix in Button(fix.title) { clipboard.run(fix, on: clip) } }
     }
 
     private func copy() {
@@ -142,12 +169,18 @@ private struct ClipTile: View {
         if ClipSharing.shared.canPreview(clip) { Button("Quick Look") { ClipSharing.shared.preview(clip) } }
         Button("AirDrop") { ClipSharing.shared.airDrop(clip) }
         Button("Share…") { ClipSharing.shared.share(clip) }
+        if !fixes.isEmpty {
+            Divider()
+            fixButtons
+            Divider()
+        }
         if case let .text(text) = clip.content {
             Divider()
             if let link = clip.link { Button("Open Link") { NSWorkspace.shared.open(link) } }
             Button("Add to Note") { note(text) }
             Button("Ask Claude About It") { ask(text) }
         }
+        if case let .files(urls) = clip.content, urls.count > 1 { Button("Split Up") { clipboard.split(clip) } }
         if case let .files(urls) = clip.content { Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting(urls) } }
         Divider()
         Button("Remove") { clipboard.remove(clip) }

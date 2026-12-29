@@ -19,6 +19,9 @@ final class ClipSharing: NSObject, QLPreviewPanelDataSource {
         }
     }
 
+    /// The files behind it, or none for text.
+    func files(of clip: Clip) -> [URL] { if case .text = clip.content { return [] } else { return items(of: clip).compactMap { $0 as? URL } } }
+
     private func file(for data: Data, id: UUID) -> URL? {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("Boop-\(id.uuidString)")
         let file = folder.appendingPathComponent("Image.png")
@@ -45,11 +48,15 @@ final class ClipSharing: NSObject, QLPreviewPanelDataSource {
         MainActor.assumeIsolated { previewed[index] as NSURL }
     }
 
-    func airDrop(_ clip: Clip) {
-        let items = items(of: clip)
-        guard let service = NSSharingService(named: .sendViaAirDrop), service.canPerform(withItems: items) else { return }
+    func airDrop(_ clip: Clip) { airDrop(items(of: clip)) }
+
+    /// False if this Mac can't.
+    @discardableResult
+    func airDrop(_ items: [Any]) -> Bool {
+        guard let service = NSSharingService(named: .sendViaAirDrop), service.canPerform(withItems: items) else { return false }
         NSApp.activate(ignoringOtherApps: true)
         service.perform(withItems: items)
+        return true
     }
 
     /// The share menu, right where the pointer is.
@@ -77,17 +84,21 @@ struct FilePreview: View {
 /// Lies over a tile with several files: a click works as usual, and a drag takes all of them along.
 struct FilesHandle: NSViewRepresentable {
     let urls: [URL]
+    /// Whether they may be dropped on Boop itself.
+    var isForBoop = false
     let click: () -> Void
 
     func makeNSView(context: Context) -> Handle { Handle() }
 
-    func updateNSView(_ view: Handle, context: Context) { (view.urls, view.click) = (urls, click) }
+    func updateNSView(_ view: Handle, context: Context) { (view.urls, view.isForBoop, view.click) = (urls, isForBoop, click) }
 
     final class Handle: NSView, NSDraggingSource {
         var urls: [URL] = []
+        var isForBoop = false
         var click: () -> Void = {}
         private var press: NSPoint?
 
+        override var mouseDownCanMoveWindow: Bool { false }
         override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
         override func mouseDown(with event: NSEvent) { press = event.locationInWindow }
 
@@ -110,7 +121,7 @@ struct FilesHandle: NSViewRepresentable {
         }
 
         func draggingSession(_ session: NSDraggingSession, sourceOperationMaskFor context: NSDraggingContext) -> NSDragOperation {
-            context == .outsideApplication ? [.copy, .link, .generic] : []
+            context == .outsideApplication ? [.copy, .link, .generic] : isForBoop ? .copy : []
         }
     }
 }

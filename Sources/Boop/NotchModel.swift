@@ -72,6 +72,12 @@ final class NotchModel: ObservableObject {
     }
     @Published private(set) var pages = Page.order
     @Published var isDropTarget = false
+    /// What is being dragged is over the part that sends it.
+    @Published var isOverAirDrop = false
+    /// The welcome tour waits for a file, dragged from its own window.
+    @Published var awaitsFile = false
+    /// The last files dropped here.
+    @Published private(set) var dropped: [URL] = []
     @Published private(set) var activity: Activity = .none
     @Published private(set) var battery: BatteryState?
     @Published private(set) var event: UpcomingEvent?
@@ -93,6 +99,8 @@ final class NotchModel: ObservableObject {
     private let brightness = BrightnessControl()
     private let levelKeys = LevelKeys()
     private var arbiter = ActivityArbiter()
+    private var tasks = LiveTasks()
+    private var shellWatches: [Int32: DispatchSourceProcess] = [:]
     private var eventTask: Task<Void, Never>?
     var onSettings: (() -> Void)?
     /// Opens the settings window.
@@ -165,6 +173,7 @@ final class NotchModel: ObservableObject {
             Task { await tools.refreshDevices() }
         }
         time.onChange = { [weak self] in self?.timerChanged() }
+        time.onEarn = { [weak self] in self?.earned($0) }
         time.onRing = { [weak self] in self?.rang($0, isReminder: $1) }
         levelKeys.onKey = { [weak self] key, fine in self?.pressed(key, fine: fine) ?? false }
 
@@ -242,6 +251,70 @@ final class NotchModel: ObservableObject {
         NSSound(named: "Glass")?.play()
         if !isReminder { face.finishTimer() }
         flash(message == "Done" ? .timerDone : .notice(symbol: "bell.fill", text: message), for: 6)
+    }
+
+    /// After the message that the round is over.
+    private func earned(_ extra: Outfit.Extra) {
+        face.gift = extra
+        Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 6_200_000_000)
+            self?.say("I got a \(extra.title.lowercased())!", for: 6)
+        }
+    }
+
+    /// Something Boop says itself, wide awake.
+    private func say(_ text: String, for seconds: TimeInterval) {
+        face.perkUp(for: seconds)
+        flash(.says(text), for: seconds)
+    }
+
+    /// Forgets the last ones, between two tests.
+    func dropWasTried() { dropped = [] }
+
+    /// Files dropped on the notch. Without AirDrop on this Mac they are kept, rather than lost.
+    func take(_ files: [URL], forAirDrop: Bool) {
+        guard !files.isEmpty else { return }
+        dropped = files
+        if forAirDrop, ClipSharing.shared.airDrop(files) { return }
+        clipboard.add(files: files)
+        page = .clips
+    }
+
+    // MARK: Long commands
+
+    /// A command started or ended in a terminal.
+    func follow(_ url: URL) {
+        guard let change = tasks.take(url, now: Date()) else { return }
+        switch change {
+        case let .started(task):
+            // The shell may be closed before the command is done.
+            let watch = DispatchSource.makeProcessSource(identifier: task.shell, eventMask: .exit, queue: .main)
+            watch.setEventHandler { [weak self] in MainActor.assumeIsolated { self?.drop(shell: task.shell) } }
+            shellWatches[task.shell] = watch
+            watch.resume()
+            if kill(task.shell, 0) != 0 { drop(shell: task.shell) }
+        case let .finished(task, worked):
+            drop(shell: task.shell)
+            say(change.text, for: worked ? 5 : 8)
+        }
+        tasksChanged()
+    }
+
+    private func drop(shell: Int32) {
+        shellWatches.removeValue(forKey: shell)?.cancel()
+        tasks.remove(shell: shell)
+        tasksChanged()
+    }
+
+    private func tasksChanged() {
+        arbiter.task = tasks.running.last.map { .task(name: $0.name, start: $0.start) }
+        refreshActivity()
+    }
+
+    /// Claude Code is done, or waits for something.
+    func show(_ news: AssistantNews) {
+        say(news.text, for: news.seconds)
+        if Settings.playsSounds { NSSound(named: "Tink")?.play() }
     }
 
     // MARK: From one page to another

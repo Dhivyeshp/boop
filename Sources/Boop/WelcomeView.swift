@@ -3,11 +3,12 @@ import SwiftUI
 
 /// Says hello, lets people find the notch themselves, and explains each permission before macOS asks for it.
 struct WelcomeView: View {
-    enum Step: Int, CaseIterable { case hello, find, choose, done }
+    enum Step: Int, CaseIterable { case hello, find, give, choose, done }
 
     @ObservedObject var model: NotchModel
     @State var step = Step.hello
     @State private var hasFoundNotch = false
+    @State private var hasGivenFile = false
     let finish: () -> Void
     @Environment(\.accessibilityReduceMotion) private var isStill
     @Environment(\.accessibilityReduceTransparency) private var isOpaque
@@ -32,6 +33,7 @@ struct WelcomeView: View {
             VStack(spacing: 10) {
                 Text(title).font(.system(size: 26, weight: .semibold))
                 Text(words).font(.system(size: 14)).foregroundStyle(.white.opacity(0.7)).lineSpacing(3)
+                if step == .give, !hasGivenFile { TourFile(click: model.face.boop).padding(.top, 14) }
                 if step == .choose { Choices(model: model).padding(.top, 10) }
             }
             .multilineTextAlignment(.center)
@@ -61,12 +63,21 @@ struct WelcomeView: View {
             hasFoundNotch = true
             model.face.boop()
         }
+        .onChange(of: model.dropped) { _ in
+            guard step == .give else { return }
+            hasGivenFile = true
+            model.face.boop()
+        }
+        .onChange(of: step) { model.awaitsFile = $0 == .give }
+        .onAppear { model.awaitsFile = step == .give }
+        .onDisappear { model.awaitsFile = false }
     }
 
     private var title: String {
         switch step {
         case .hello: return "Hi, I'm Boop!"
         case .find: return hasFoundNotch ? "You found me!" : "Come and find me"
+        case .give: return hasGivenFile ? "Got it!" : "Hand me a file"
         case .choose: return "What should I do?"
         case .done: return "That's it!"
         }
@@ -78,12 +89,16 @@ struct WelcomeView: View {
             return "I live in your \(model.geometry.hasNotch ? "notch" : "menu bar"). I play your music, keep time and hold on to your things.\nGo on, give me a boop."
         case .find:
             return hasFoundNotch
-                ? "Swipe sideways with two fingers to turn my pages. Drag files onto me and I'll remember where they are."
+                ? "Swipe sideways with two fingers to turn my pages."
                 : "Move your pointer to the \(place) and wait a moment."
+        case .give:
+            return hasGivenFile
+                ? "Drag it out again wherever you need it. The three dots on it send it by AirDrop, make it smaller or zip it."
+                : "Drag this one to the \(place) and let go. Photos, videos, folders: I hold on to anything."
         case .choose: return "Turn on what you like. You can always change it in my settings."
         case .done:
-            return "Play something in Music or Spotify and I'll dance. macOS will ask if I may see and control the player: "
-                + "that's for the cover and the buttons.\n\nMy menu and settings are at the top right of your screen."
+            return "Play something in Music or Spotify and I'll dance. macOS will ask if I may control the player, for the cover and the buttons.\n\n"
+                + "Finish focus rounds and I earn hats.\n\nMy menu and settings are at the top right of your screen."
         }
     }
 
@@ -104,7 +119,7 @@ struct WelcomeView: View {
                 Button {
                     if let next = Step(rawValue: step.rawValue + 1) { step = next } else { finish() }
                 } label: {
-                    Text(step == .done ? "Start" : step == .find && !hasFoundNotch ? "Skip" : "Continue")
+                    Text(step == .done ? "Start" : (step == .find && !hasFoundNotch) || (step == .give && !hasGivenFile) ? "Skip" : "Continue")
                         .foregroundStyle(.black).padding(.horizontal, 20).frame(height: 34)
                         .background(Capsule().fill(.white)).contentShape(Capsule())
                 }
@@ -116,6 +131,27 @@ struct WelcomeView: View {
     }
 }
 
+/// Something to practise with.
+private struct TourFile: View {
+    let click: () -> Void
+    private let file: URL = {
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("Hello from Boop.txt")
+        try? Data("Thanks for the file!\n".utf8).write(to: file)
+        return file
+    }()
+
+    var body: some View {
+        VStack(spacing: 5) {
+            Image(systemName: "doc.text.fill").font(.system(size: 26))
+            Text(file.lastPathComponent).font(.system(size: 11, weight: .medium))
+        }
+        .frame(width: 150, height: 76)
+        .background(GlassPane(shape: RoundedRectangle(cornerRadius: 14, style: .continuous), strength: 0.6))
+        .overlay(FilesHandle(urls: [file], isForBoop: true, click: click))
+        .help("Drag me to Boop")
+    }
+}
+
 /// The switches that matter most, for the tour and the settings.
 struct Choices: View {
     let model: NotchModel
@@ -124,6 +160,7 @@ struct Choices: View {
     @State private var showsNextEvent = Settings.showsNextEvent
     @State private var opensAtLogin = LoginItem.isOn
     @State private var problem: String?
+    @StateObject private var assistant = AssistantSwitch()
 
     var body: some View {
         VStack(spacing: 0) {
@@ -134,6 +171,11 @@ struct Choices: View {
             row("speaker.wave.2.fill", "Volume and brightness in the notch", Settings.replacesPopUps && !AXIsProcessTrusted() ? "Waiting for you to allow Boop in Privacy & Security, Accessibility."
                 : "Needs Accessibility, to catch those keys before macOS does.", $replacesPopUps)
             Divider().overlay(.white.opacity(0.1))
+            if AssistantSetup.isInstalled {
+                row("sparkles", "Tell me when Claude Code is done", assistant.problem ?? "Or waits for your OK. Adds three hooks to its settings file.",
+                    Binding(get: { assistant.isOn }, set: { assistant.set($0) }))
+                Divider().overlay(.white.opacity(0.1))
+            }
             row("power", "Open at login", "So I'm there when your Mac starts.", $opensAtLogin)
         }
         .padding(.horizontal, 14)

@@ -139,7 +139,9 @@ private struct Squint: Shape {
 
 /// Boop up close, waiting to be booped.
 struct BoopPage: View {
+    @Environment(\.accent) private var accent
     @ObservedObject var face: FaceModel
+    @ObservedObject var time: TimeModel
     let isVisible: Bool
 
     var body: some View {
@@ -150,6 +152,8 @@ struct BoopPage: View {
                     Text(face.mood.line).font(.system(size: 17, weight: .semibold))
                     Text(face.boops == 0 ? "Go on, give me a boop" : "\(face.boops) \(face.boops == 1 ? "boop" : "boops") so far")
                         .font(.system(size: 12, weight: .medium)).foregroundStyle(.secondary).monospacedDigit()
+                    // The gift needs the room.
+                    if face.gift == .none { Text(time.log.summary(at: Date())).font(.system(size: 12, weight: .medium)).foregroundStyle(accent).monospacedDigit() }
                 }
                 .frame(width: 170, alignment: .leading)
             }
@@ -158,6 +162,16 @@ struct BoopPage: View {
         }
         .buttonStyle(SquishStyle(face: face))
         .help("Boop")
+        .overlay(alignment: .bottomTrailing) {
+            if face.gift != .none {
+                Button(action: face.tryOnGift) {
+                    Label("Try on the \(face.gift.title.lowercased())", systemImage: "gift.fill").font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(.black).padding(.horizontal, 11).frame(height: 26).background(Capsule().fill(.white)).contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .padding(.bottom, 8)
+            }
+        }
         .padding(.vertical, -6)
     }
 }

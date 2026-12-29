@@ -87,6 +87,8 @@ final class NotchController {
     private var keyMonitor: Any?
     private var searchWatcher: AnyCancellable?
     private var pageWatcher: AnyCancellable?
+    private var tourWatcher: AnyCancellable?
+    private var tourTimer: Timer?
     private var swipe = PageSwipe()
     private let dragBoard = NSPasteboard(name: .drag)
     private var dragCountAtPress = 0
@@ -138,6 +140,9 @@ final class NotchController {
         }
         searchWatcher = model.clipboard.$isSearching.dropFirst().removeDuplicates().sink { [weak self] _ in
             Task { @MainActor in self?.pageTurned() }
+        }
+        tourWatcher = model.$awaitsFile.removeDuplicates().sink { [weak self] waits in
+            MainActor.assumeIsolated { self?.watchOwnDrags(waits) }
         }
         model.onSettings = { [weak self] in self?.place() }
         NotificationCenter.default.addObserver(forName: NSWindow.didBecomeKeyNotification, object: panel, queue: .main) { [weak self] _ in
@@ -200,6 +205,27 @@ final class NotchController {
             isDraggingFiles = false
             pointerMoved()
         }
+    }
+
+    /// Drags from Boop's own windows, as in the tour, don't reach the monitor, which only hears of other apps.
+    private func watchOwnDrags(_ on: Bool) {
+        tourTimer?.invalidate()
+        tourTimer = nil
+        guard on else { return }
+        let timer = Timer(timeInterval: 0.08, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                if NSEvent.pressedMouseButtons != 0 {
+                    self.pointerChanged(.leftMouseDragged)
+                } else if self.isDraggingFiles {
+                    self.pointerChanged(.leftMouseUp)
+                } else {
+                    self.dragCountAtPress = self.dragBoard.changeCount
+                }
+            }
+        }
+        RunLoop.main.add(timer, forMode: .common) // dragging keeps the usual mode waiting
+        tourTimer = timer
     }
 
     private func pointerMoved() {

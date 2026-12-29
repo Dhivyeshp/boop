@@ -333,6 +333,73 @@ final class CharacterScene {
             // Turns with the face, so it stays on the eyes.
             face.addChildNode(item)
             return
+        case .flower:
+            for petal in 0..<6 {
+                let turn = Double(petal) / 6 * 2 * .pi
+                item.addChildNode(Self.ball(0.14, cloth, at: (sin(turn) * 0.17, cos(turn) * 0.17, 0), scale: (1, 1, 0.45)))
+            }
+            item.addChildNode(Self.ball(0.11, Self.matte(NSColor(srgbRed: 1, green: 0.8, blue: 0.25, alpha: 1)), at: (0, 0, 0.05), scale: (1, 1, 0.6)))
+            item.position = SCNVector3(0.52, 1.0, 0.56)
+            item.eulerAngles = SCNVector3(-0.45, 0.4, 0)
+        case .beanie:
+            tuft.isHidden = true
+            let light = Self.matte(Paint.extra.blended(withFraction: 0.35, of: .white) ?? Paint.extra, roughness: 0.8)
+            item.addChildNode(Self.ball(0.76, Self.matte(Paint.extra, roughness: 0.9), at: (0, 0, 0), scale: (1, 0.74, 1)))
+            // Ribs all around the cuff.
+            for rib in 0..<44 {
+                let turn = Double(rib) / 44 * 2 * .pi
+                item.addChildNode(Self.ball(0.075, light, at: (sin(turn) * 0.78, 0.02, cos(turn) * 0.78), scale: (0.85, 1.7, 0.85), turn: turn))
+            }
+            item.addChildNode(Self.furBall(900, radius: 0.13, stretch: SIMD3(1, 1, 1), length: 0.08, color: SIMD3(1, 0.97, 0.94)))
+            item.childNodes.last?.position.y = 0.64
+            item.position = SCNVector3(0, 0.86, 0)
+            item.eulerAngles.x = -0.1
+        case .halo:
+            let ring = SCNTorus(ringRadius: 0.5, pipeRadius: 0.055), light = Self.matte(Paint.extra, roughness: 0.3)
+            ring.ringSegmentCount = 80
+            light.emission.contents = Paint.extra
+            light.emission.intensity = 0.55
+            add(ring, light, at: SCNVector3(0, 0, 0))
+            item.position = SCNVector3(0, 1.52, 0)
+            item.eulerAngles = SCNVector3(0.16, 0, -0.1)
+        case .bowTie:
+            for side in [-1.0, 1.0] {
+                let loop = SCNCone(topRadius: 0.05, bottomRadius: 0.2, height: 0.3)
+                loop.radialSegmentCount = 40
+                add(loop, cloth, at: SCNVector3(side * 0.16, 0, 0), turn: SCNVector3(0, 0, side * .pi / 2))
+                item.childNodes.last?.scale = SCNVector3(1, 1, 0.55)
+                item.addChildNode(Self.ball(0.2, cloth, at: (side * 0.31, 0, 0), scale: (0.26, 1, 0.55)))
+            }
+            item.addChildNode(Self.ball(0.08, cloth, at: (0, 0, 0.04), scale: (1, 1.1, 1)))
+            item.position = Shape.point(turn: 0, y: -0.47, out: 0.24)
+            item.eulerAngles.x = 0.22
+        case .wizardHat:
+            tuft.isHidden = true
+            let brim = SCNCylinder(radius: 0.66, height: 0.05), cone = SCNCone(topRadius: 0.02, bottomRadius: 0.42, height: 0.62)
+            brim.radialSegmentCount = 72
+            cone.radialSegmentCount = 72
+            add(brim, cloth, at: SCNVector3(0, 0, 0))
+            add(cone, cloth, at: SCNVector3(0, 0.31, 0))
+            let gold = Self.matte(NSColor(srgbRed: 1, green: 0.82, blue: 0.3, alpha: 1), roughness: 0.35)
+            let band = SCNTube(innerRadius: 0.38, outerRadius: 0.415, height: 0.09)
+            band.radialSegmentCount = 72
+            add(band, gold, at: SCNVector3(0, 0.07, 0))
+            for (up, turn) in [(0.2, -0.35), (0.22, 0.6), (0.34, 0.1), (0.4, -0.8), (0.47, 0.4)] {
+                let across = 0.42 * (1 - up / 0.64) + 0.006
+                item.addChildNode(Self.star(0.062, gold, at: SCNVector3(sin(turn) * across, up, cos(turn) * across), turn: turn))
+            }
+            item.position = SCNVector3(-0.04, 1.12, 0.12)
+            item.eulerAngles = SCNVector3(0.12, 0, 0.1)
+        case .topHat:
+            tuft.isHidden = true
+            let brim = SCNCylinder(radius: 0.6, height: 0.05), crown = SCNCylinder(radius: 0.4, height: 0.48), band = SCNTube(innerRadius: 0.39, outerRadius: 0.412, height: 0.12)
+            for round in [brim, crown] { round.radialSegmentCount = 72 }
+            band.radialSegmentCount = 72
+            add(brim, cloth, at: SCNVector3(0, 0, 0))
+            add(crown, cloth, at: SCNVector3(0, 0.25, 0))
+            add(band, Self.matte(NSColor(srgbRed: 0.86, green: 0.2, blue: 0.3, alpha: 1), roughness: 0.5), at: SCNVector3(0, 0.09, 0))
+            item.position = SCNVector3(0.06, 1.14, 0.12)
+            item.eulerAngles = SCNVector3(0.12, 0, -0.12)
         case .headphones:
             item.addChildNode(Self.line(0.06, cloth, beads: 160) { t in SCNVector3(1.36 * sin(t * 1.5), 1.32 * cos(t * 1.5), 0) })
             for side in [-1.0, 1.0] {
@@ -686,6 +753,24 @@ final class CharacterScene {
         skin.isDoubleSided = true
         shape.materials = [skin]
         return SCNNode(geometry: shape)
+    }
+
+    /// A small star that lies flat against something round.
+    private static func star(_ size: Double, _ material: SCNMaterial, at place: SCNVector3, turn: Double) -> SCNNode {
+        let path = NSBezierPath()
+        for corner in 0..<10 {
+            let angle = Double(corner) / 10 * 2 * .pi, reach = corner % 2 == 0 ? 10.0 : 4.6 // drawn large, because small curves lose their shape
+            let point = NSPoint(x: sin(angle) * reach, y: cos(angle) * reach)
+            if corner == 0 { path.move(to: point) } else { path.line(to: point) }
+        }
+        path.close()
+        let shape = SCNShape(path: path, extrusionDepth: 2)
+        shape.materials = [material]
+        let node = SCNNode(geometry: shape)
+        node.scale = SCNVector3(size / 10, size / 10, size / 10)
+        node.position = place
+        node.eulerAngles = SCNVector3(-0.45, turn, 0)
+        return node
     }
 
     /// A drawn line with tapered ends, through the places for -1 to 1.

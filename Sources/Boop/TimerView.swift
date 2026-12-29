@@ -186,6 +186,12 @@ private struct FocusView: View {
     @Environment(\.accent) private var accent
     @ObservedObject var time: TimeModel
 
+    /// How far Boop has come, and what is next.
+    private var progress: String {
+        let log = time.log, next = log.toEarn.first.flatMap { extra in log.missing(for: extra).map { "\(extra.title): \($0)" } }
+        return [log.summary(at: Date()), next].compactMap { $0 }.joined(separator: " · ")
+    }
+
     var body: some View {
         if let session = time.focus, let countdown = time.focusCountdown {
             HStack(spacing: 14) {
@@ -217,6 +223,7 @@ private struct FocusView: View {
                     Text("\(plan.rounds) rounds of \(plan.work) minutes").font(.system(size: 15, weight: .semibold))
                     Text("\(plan.rest) minutes off after each, \(plan.longRest) at the end.\nChange the lengths in the settings.")
                         .font(.system(size: 11)).foregroundStyle(.secondary)
+                    Text(progress).font(.system(size: 11, weight: .medium)).foregroundStyle(accent).monospacedDigit()
                 }
                 Spacer(minLength: 0)
                 timeButton("play.fill", "Start focusing", time.startFocus).buttonStyle(RoundButtonStyle(size: 42, isProminent: true))

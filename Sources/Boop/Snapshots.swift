@@ -19,7 +19,7 @@ enum Snapshots {
             ("closed-volume", .volume(level: 0.6, muted: false)), ("closed-brightness", .brightness(level: 0.4)),
             ("closed-headphones", .headphones(name: "AirPods Pro")), ("closed-charging-detail", .charging(percent: 82, detail: "96 W, 1 h 5 min")),
             ("closed-title", .songTitle("Song Title")), ("closed-download", .download(name: "film.mp4", size: "34 MB")),
-            ("closed-notice", .notice(symbol: "mic.fill", text: "Microphone on")), ("closed-long", .notice(symbol: "hammer.fill", text: "The build is done and it took quite a while")),
+            ("closed-task", .task(name: "npm run build", start: Date().addingTimeInterval(-73))), ("closed-says", .says("Claude needs your OK")), ("closed-notice", .notice(symbol: "mic.fill", text: "Microphone on")), ("closed-long", .notice(symbol: "hammer.fill", text: "The build is done and it took quite a while")),
         ]
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         for (name, activity) in closed {
@@ -58,6 +58,7 @@ enum Snapshots {
             model.time.setSample(name == "time-several" ? [running, Countdown(duration: 300, now: now), Countdown(duration: 5_000, now: now)] : name == "time-focus" ? [running] : [],
                                  mode: mode, focus: name == "time-focus" ? FocusSession() : nil,
                                  clocks: ["America/New_York", "Europe/London", "Asia/Tokyo"], watch: watch)
+            model.time.setLog(rounds: 7)
             model.page = .timer
             model.isExpanded = true
             save(model, as: name, in: folder)
@@ -86,6 +87,13 @@ enum Snapshots {
             closed.face.setSample(mood)
             save(closed, as: "closed-boop-\(mood.rawValue)", in: folder)
         }
+        let proud = NotchModel.sample()
+        proud.time.setLog(rounds: 10)
+        proud.face.gift = .bowTie
+        proud.page = .boop
+        proud.isExpanded = true
+        save(proud, as: "boop-gift", in: folder)
+        proud.face.gift = .none
         for (name, draft) in [("chat-empty", ""), ("chat", "How do I type an emoji?"), ("chat-app", "How do I type an emoji?")] {
             let model = NotchModel.sample()
             model.chat.findApp = { name == "chat-app" }
@@ -174,7 +182,7 @@ enum Snapshots {
         save(searching, as: "clips-search", in: folder)
         for coat in Coat.allCases where coat != .pink { savePortrait(Outfit(coat: coat), as: "coat-\(coat.rawValue)", in: folder) }
         for ears in Outfit.Ears.allCases where ears != .none { savePortrait(Outfit(ears: ears), as: "ears-\(ears.rawValue)", in: folder) }
-        for extra in Outfit.Extra.allCases where extra != .none { savePortrait(Outfit(extra: extra), as: "wears-\(extra.rawValue)", in: folder) }
+        for extra in Outfit.Extra.allCases where extra != .none { savePortrait(Outfit(extra: extra, extraColor: extra.bestColor), as: "wears-\(extra.rawValue)", in: folder) }
         savePortrait(Outfit(fur: Tint(hex: "#FFFFFF"), eyes: Tint(hex: "#3B82F6")!, ears: .bunny, extra: .glasses), as: "outfit-white", in: folder)
         savePortrait(Outfit(fur: Tint(hex: "#26262B"), eyes: Tint(hex: "#D9A514")!, ears: .cat, extra: .bow), as: "outfit-black", in: folder)
         savePortrait(Outfit(coat: .sky, ears: .bear, extra: .crown, extraColor: Tint(hex: "#F5B921")!), as: "outfit-crown", in: folder)
@@ -487,6 +495,80 @@ enum Snapshots {
         }
     }
 
+    /// Drags the file of the tour to the notch with a real pointer, first to be kept and then to be sent.
+    static func tryDrag(_ model: NotchModel) {
+        Task { @MainActor in
+            func pause(_ seconds: Double) async { try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000)) }
+            await pause(3)
+            guard let window = NSApp.windows.first(where: { $0.title == "Welcome to Boop" }) else { return print("Drag test: no tour") }
+            let height = NSScreen.screens[0].frame.height, middle = NSScreen.screens[0].frame.midX
+            // Events count from the top of the screen, windows from the bottom.
+            let from = CGPoint(x: window.frame.midX, y: height - window.frame.maxY + 386)
+            for (name, aside) in [("left", -90.0), ("right", 190.0)] {
+                let count = model.clipboard.history.clips.count
+                var sawOpen = false, sawAirDrop = false
+                func post(_ type: CGEventType, _ at: CGPoint) {
+                    CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: at, mouseButton: .left)?.post(tap: .cghidEventTap)
+                }
+                post(.mouseMoved, from)
+                await pause(0.3)
+                post(.leftMouseDown, from)
+                await pause(0.2)
+                let stops = [CGPoint(x: from.x + 12, y: from.y - 12), CGPoint(x: middle, y: 200), CGPoint(x: middle, y: 12), CGPoint(x: middle + aside, y: 90)]
+                var last = from
+                for stop in stops {
+                    for step in 1...20 {
+                        let part = Double(step) / 20
+                        post(.leftMouseDragged, CGPoint(x: last.x + (stop.x - last.x) * part, y: last.y + (stop.y - last.y) * part))
+                        await pause(0.02)
+                    }
+                    last = stop
+                    await pause(0.6)
+                    (sawOpen, sawAirDrop) = (sawOpen || model.isExpanded, model.isOverAirDrop && model.isDropTarget)
+                }
+                post(.leftMouseUp, last)
+                await pause(1.5)
+                print("Drag test: \(name), opened: \(sawOpen), over AirDrop: \(sawAirDrop), got: \(model.dropped.map(\.lastPathComponent)), new tiles: \(model.clipboard.history.clips.count - count)")
+                fflush(stdout)
+                model.dropWasTried()
+                post(.mouseMoved, CGPoint(x: middle, y: 500))
+                await pause(1.5)
+            }
+            print("Drag test: done")
+            fflush(stdout)
+        }
+    }
+
+    /// Every quick fix, on every kind of file there is in the folder, by way of the tiles.
+    private static func tryFiles(_ model: NotchModel, in folder: URL) {
+        Task { @MainActor in
+            let clipboard = model.clipboard
+            let files = ((try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []).sorted { $0.path < $1.path }
+            for group in files.map({ [$0] }) + [files] {
+                clipboard.add(files: group)
+                guard let clip = clipboard.history.clips.first else { continue }
+                for fix in clipboard.fixes(for: clip) {
+                    let before = clipboard.history.clips.count
+                    clipboard.run(fix, on: clip)
+                    for _ in 0..<600 where clipboard.results[clip.id] == nil { try? await Task.sleep(nanoseconds: 50_000_000) }
+                    let made = clipboard.history.clips.count > before ? clipboard.history.clips.first : nil
+                    print("File test: \(clip.title) | \(fix.rawValue) | \(clipboard.results[clip.id] ?? "never ended") | \(made.map { ClipSharing.shared.files(of: $0).map(\.path).joined(separator: ":") } ?? "-")")
+                    fflush(stdout)
+                    if let made { clipboard.remove(made) }
+                    while clipboard.results[clip.id] != nil { try? await Task.sleep(nanoseconds: 50_000_000) }
+                }
+            }
+            print("File test: done")
+            fflush(stdout)
+        }
+    }
+
+    /// Switches the Claude Code alerts on and off again, to look at the settings file from outside.
+    static func tryHooks(_ on: Bool) {
+        do { try AssistantSetup.set(on) } catch { print(error.localizedDescription) }
+        print("Hooks on: \(AssistantSetup.isOn)")
+    }
+
     /// The mirror stays on once it is, and goes off with the page or the notch.
     private static func tryMirror(_ model: NotchModel) {
         Task { @MainActor in
@@ -541,6 +623,7 @@ enum Snapshots {
         if page == .music, !isClosed { tryMusic() }
         if ProcessInfo.processInfo.environment["BOOP_STALLS"] != nil { measureStalls(model) }
         if ProcessInfo.processInfo.environment["BOOP_MIRROR"] != nil { tryMirror(model) }
+        if let files = ProcessInfo.processInfo.environment["BOOP_FILES"] { tryFiles(model, in: URL(fileURLWithPath: files)) }
         if ProcessInfo.processInfo.environment["BOOP_CAMERA"] != nil { tryCamera(model) }
         if ProcessInfo.processInfo.environment["BOOP_KEYS"] != nil { tryKeyboard(panel) }
         else if page == .chat { tryChat(model, in: panel) }

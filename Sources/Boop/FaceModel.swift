@@ -15,6 +15,8 @@ final class FaceModel: ObservableObject {
     @Published private(set) var boops = Settings.boops
     @Published var style = Settings.faceStyle { didSet { Settings.faceStyle = style } }
     @Published var outfit = Settings.outfit { didSet { Settings.outfit = outfit } }
+    /// Something just earned that hasn't been tried on.
+    @Published var gift = Settings.gift { didSet { Settings.gift = gift } }
     /// Of the flat face beside the camera.
     @Published var color = Settings.faceColor { didSet { Settings.faceColor = color } }
 
@@ -127,6 +129,17 @@ final class FaceModel: ObservableObject {
         refresh(again: 6.05)
     }
 
+    func perkUp(for seconds: TimeInterval) {
+        feelings.perkUp(now: Date(), for: seconds)
+        refresh(again: seconds + 0.05)
+    }
+
+    func tryOnGift() {
+        guard gift != .none else { return }
+        (outfit.extra, outfit.extraColor) = (gift, gift.bestColor)
+        gift = .none
+    }
+
     func boop() {
         feelings.boop(now: Date())
         boops += 1
@@ -197,10 +210,22 @@ enum FaceStyle: String, CaseIterable, Storable {
 
 extension Coat: Storable {}
 extension Outfit.Ears: Storable { var title: String { self == .none ? "None" : rawValue.capitalized } }
-extension Outfit.Extra: Storable { var title: String { self == .none ? "Nothing" : self == .partyHat ? "Party hat" : rawValue.capitalized } }
+extension Outfit.Extra: Storable {
+    var title: String {
+        switch self {
+        case .none: return "Nothing"
+        case .partyHat: return "Party hat"
+        case .wizardHat: return "Wizard hat"
+        case .topHat: return "Top hat"
+        case .bowTie: return "Bow tie"
+        default: return rawValue.capitalized
+        }
+    }
+}
 
 extension Settings {
     @Stored("faceStyle") static var faceStyle = FaceStyle.classic
+    @Stored("gift") static var gift = Outfit.Extra.none
     @Stored("faceColor") static var faceColor = Tint.white
     @Stored("coat") private static var coat = Coat.pink
     @Stored("fur") private static var fur = "" // empty for one of the coats

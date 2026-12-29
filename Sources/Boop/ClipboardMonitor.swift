@@ -88,7 +88,40 @@ final class ClipboardMonitor: ObservableObject {
     }
 
     /// Files dropped on the notch are kept even while copying isn't watched: dropping them is asking for it.
-    func add(file: URL) { history.add(.files([file])) }
+    func add(files: [URL]) { history.add(.files(files)) }
+
+    /// A tile for each of the files, where they were in one.
+    func split(_ clip: Clip) {
+        guard case let .files(urls) = clip.content else { return }
+        history.remove(clip.id)
+        urls.reversed().forEach { history.add(.files([$0])) }
+    }
+
+    /// What is being made from which clip, and then how that went.
+    @Published private(set) var working: Set<Clip.ID> = []
+    @Published private(set) var results: [Clip.ID: String] = [:]
+
+    func fixes(for clip: Clip) -> [FileFix] {
+        switch clip.content {
+        case .text: return []
+        case .image: return FileFix.allCases
+        case let .files(urls): return FileFix.fitting(urls)
+        }
+    }
+
+    /// The result becomes a tile of its own, next to the original.
+    func run(_ fix: FileFix, on clip: Clip) {
+        guard !working.contains(clip.id) else { return }
+        working.insert(clip.id)
+        Task {
+            let result = await FileFixer.run(fix, on: ClipSharing.shared.files(of: clip))
+            working.remove(clip.id)
+            if let files = result?.files, !files.isEmpty { history.add(.files(files)) }
+            results[clip.id] = result?.words ?? "That didn't work"
+            try? await Task.sleep(nanoseconds: 2_500_000_000)
+            results[clip.id] = nil
+        }
+    }
 
     // MARK: Keeping them after quitting
 
@@ -141,6 +174,8 @@ final class ClipboardMonitor: ObservableObject {
 }
 
 extension Clip {
+    var isText: Bool { if case .text = content { return true } else { return false } }
+
     /// What is handed over when the tile is dragged out. Several files go through `FilesHandle`.
     var dragItem: NSItemProvider {
         switch content {

@@ -95,7 +95,7 @@ struct SettingsView: View {
     @ViewBuilder private var page: some View {
         switch section {
         case .general: GeneralSettings(model: model, updater: model.updater)
-        case .look: LookSettings(model: model, face: model.face)
+        case .look: LookSettings(model: model, face: model.face, time: model.time)
         case .pages: PageSettings(model: model)
         case .music: MusicSettings(model: model)
         case .time: TimeSettings(model: model, time: model.time)
@@ -260,6 +260,7 @@ private struct GeneralSettings: View {
 private struct LookSettings: View {
     @ObservedObject var model: NotchModel
     @ObservedObject var face: FaceModel
+    @ObservedObject var time: TimeModel
 
     var body: some View {
         Card(title: "The notch") {
@@ -288,7 +289,7 @@ private struct LookSettings: View {
                     HStack(spacing: 8) {
                         Button("Surprise me") {
                             var generator = SystemRandomNumberGenerator()
-                            face.outfit = .random(using: &generator)
+                            face.outfit = .random(from: time.log.wardrobe, using: &generator)
                         }
                         Button("Start over") { face.outfit = Outfit() }.disabled(face.outfit == Outfit())
                     }
@@ -307,9 +308,21 @@ private struct LookSettings: View {
             }
             ColorRow(title: "Eyes", choices: [Outfit.usualEyes.hex, "#3B82F6", "#8B5CF6", "#22A05A", "#B7791F", "#7A4A2B"], value: face.outfit.eyes) { face.outfit.eyes = $0 }
             ChoiceRow(title: "Ears", options: Outfit.Ears.allCases.map { ($0, $0.title) }, value: face.outfit.ears) { face.outfit.ears = $0 }
-            ChoiceRow(title: "Wears", options: Outfit.Extra.allCases.map { ($0, $0.title) }, value: face.outfit.extra) { face.outfit.extra = $0 }
+            ChoiceRow(title: "Wears", options: time.log.wardrobe.map { ($0, $0.title) }, value: face.outfit.extra) { extra in
+                face.outfit.extra = extra
+                if face.gift == extra { face.gift = .none }
+            }
             if face.outfit.extra != .none {
                 ColorRow(title: "\(face.outfit.extra.title) color", choices: [Outfit.usualExtra.hex, "#F5B921", "#3B82F6", "#8B5CF6", "#22A05A", "#2B2B33"], value: face.outfit.extraColor) { face.outfit.extraColor = $0 }
+            }
+        }
+        if !time.log.toEarn.isEmpty {
+            Card(title: "Still to earn") {
+                ForEach(time.log.toEarn, id: \.self) { extra in
+                    Row(title: extra.title, detail: time.log.missing(for: extra).map { $0.prefix(1).uppercased() + $0.dropFirst() }) {
+                        Image(systemName: "lock.fill").font(.system(size: 11)).foregroundStyle(.white.opacity(0.5)).accessibilityLabel("Locked")
+                    }
+                }
             }
         }
         Card(title: "The small face in the notch") {
@@ -434,8 +447,14 @@ private struct TimeSettings: View {
 
 private struct AlertSettings: View {
     @ObservedObject var model: NotchModel
+    @StateObject private var assistant = AssistantSwitch()
+    @State private var hasCopied = false
 
     var body: some View {
+        Card(title: "Claude Code") {
+            SwitchRow(title: "Tell me when Claude is done or needs me", detail: assistant.problem ?? AssistantSwitch.detail, isOn: assistant.isOn, set: assistant.set)
+            if assistant.isOn { Row(title: "See how it looks") { Button("Try it") { model.show(.approve) } } }
+        }
         Card {
             SwitchRow(title: "Microphone and camera", detail: "When an app starts or stops using them. Headsets with a microphone built in aren't covered.", isOn: Settings.alertsMedia) { Settings.alertsMedia = $0; model.settingsChanged() }
             SwitchRow(title: "Going offline", detail: "And coming back.", isOn: Settings.alertsNetwork) { Settings.alertsNetwork = $0; model.settingsChanged() }
@@ -444,6 +463,12 @@ private struct AlertSettings: View {
             SwitchRow(title: "Downloads", detail: "macOS asks if Boop may look in your Downloads folder.", isOn: Settings.alertsDownloads) { Settings.alertsDownloads = $0; model.settingsChanged() }
         }
         Card(title: "From other apps and scripts") {
+            Row(title: "Builds and long commands", detail: "Paste the setup into Terminal once. Then write boop in front, as in: boop npm run build") {
+                Button(hasCopied ? "Copied" : "Copy setup") {
+                    NSPasteboard.general.clearContents()
+                    hasCopied = NSPasteboard.general.setString(LiveTask.setup, forType: .string)
+                }
+            }
             Row(title: "Show anything with a link", detail: "open \"boop://show?text=Build+done&symbol=hammer.fill&seconds=5\"") { EmptyView() }.textSelection(.enabled)
         }
     }

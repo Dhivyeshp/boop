@@ -20,7 +20,12 @@ final class TimeModel: ObservableObject {
     @Published var length = Settings.timerLength { didSet { Settings.timerLength = length } }
     @Published private(set) var clocks = Settings.clocks.compactMap(WorldClock.init) { didSet { Settings.clocks = clocks.map(\.id) } }
 
+    /// Rounds of focus finished so far.
+    @Published private(set) var log = Settings.focusLog { didSet { Settings.focusLog = log } }
+
     var onChange: (() -> Void)?
+    /// Called with something new to wear.
+    var onEarn: ((Outfit.Extra) -> Void)?
     /// Called with what to say when a timer is over, and again while nobody has noticed.
     var onRing: ((_ message: String, _ isReminder: Bool) -> Void)?
 
@@ -84,6 +89,8 @@ final class TimeModel: ObservableObject {
         var message = "Done"
         if isFocus, var session = focus {
             focusTimer = nil
+            // Only rounds that ran to the end count, not skipped ones.
+            if session.phase == .work { log.finishRound(at: Date()).forEach { onEarn?($0) } }
             if session.advance() {
                 focus = session
                 message = session.phase == .work ? "Focus" : "Break"
@@ -162,6 +169,12 @@ final class TimeModel: ObservableObject {
     func remove(_ clock: WorldClock) { clocks.removeAll { $0 == clock } }
 
     #if DEBUG
+    func setLog(rounds: Int) {
+        var log = FocusLog()
+        for round in 0..<rounds { _ = log.finishRound(at: Date().addingTimeInterval(round < rounds - 1 ? -86_400 : 0)) }
+        self.log = log
+    }
+
     func setSample(_ countdowns: [Countdown] = [], mode: Mode = .timer, focus: FocusSession? = nil, clocks: [String] = [], watch: Stopwatch = Stopwatch()) {
         countdowns.forEach { shelf.add($0, now: Date()) }
         self.mode = mode
@@ -184,6 +197,12 @@ extension Settings {
     @Stored("focusRest") static var focusRest = 5
     @Stored("focusLongRest") static var focusLongRest = 15
     @Stored("focusRounds") static var focusRounds = 4
+
+    @Stored("focusLog") private static var storedLog = Data()
+    static var focusLog: FocusLog {
+        get { (try? JSONDecoder().decode(FocusLog.self, from: storedLog)) ?? FocusLog() }
+        set { storedLog = (try? JSONEncoder().encode(newValue)) ?? Data() }
+    }
 
     static var focusPlan: FocusSession.Plan { .init(work: focusWork, rest: focusRest, longRest: focusLongRest, rounds: focusRounds) }
 }
