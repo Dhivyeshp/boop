@@ -6,6 +6,7 @@ import AppKit
 @MainActor
 enum OwnSpace {
     private typealias Connect = @convention(c) () -> Int32
+    private typealias Active = @convention(c) (Int32) -> UInt64
     private typealias Create = @convention(c) (Int32, Int32, CFDictionary?) -> UInt64
     private typealias SetLevel = @convention(c) (Int32, UInt64, Int32) -> Int32
     private typealias Show = @convention(c) (Int32, CFArray) -> Int32
@@ -29,6 +30,15 @@ enum OwnSpace {
         _ = show(connection, [id] as CFArray)
         return (connection, id)
     }()
+
+    /// Back among the desktops. A window in a space of its own gets clicks, but nothing can be dropped on it.
+    static func release(_ window: NSWindow) {
+        guard window.windowNumber > 0, let space, let active = find("SLSGetActiveSpace", as: Active.self),
+              let add = find("SLSAddWindowsToSpaces", as: Add.self), let remove = find("SLSRemoveWindowsFromSpaces", as: Add.self) else { return }
+        let windows = [window.windowNumber] as CFArray
+        _ = add(space.connection, windows, [active(space.connection)] as CFArray)
+        _ = remove(space.connection, windows, [space.id] as CFArray)
+    }
 
     /// Only once the window is on screen, because it has no number before that.
     static func hold(_ window: NSWindow) {

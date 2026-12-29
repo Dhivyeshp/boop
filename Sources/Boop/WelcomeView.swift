@@ -63,10 +63,10 @@ struct WelcomeView: View {
             hasFoundNotch = true
             model.face.boop()
         }
-        .onChange(of: model.dropped) { _ in
+        .onChange(of: model.dropped) { files in
             guard step == .give else { return }
-            hasGivenFile = true
-            model.face.boop()
+            hasGivenFile = !files.isEmpty
+            if hasGivenFile { model.face.boop() }
         }
         .onChange(of: step) { model.awaitsFile = $0 == .give }
         .onAppear { model.awaitsFile = step == .give }

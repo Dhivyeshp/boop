@@ -505,7 +505,8 @@ enum Snapshots {
             // Events count from the top of the screen, windows from the bottom.
             let from = CGPoint(x: window.frame.midX, y: height - window.frame.maxY + 386)
             for (name, aside) in [("left", -90.0), ("right", 190.0)] {
-                let count = model.clipboard.history.clips.count
+                let count = model.clipboard.history.clips.count, picked = NSPasteboard(name: .drag).changeCount
+                var story: [String] = []
                 var sawOpen = false, sawAirDrop = false
                 func post(_ type: CGEventType, _ at: CGPoint) {
                     CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: at, mouseButton: .left)?.post(tap: .cghidEventTap)
@@ -524,10 +525,12 @@ enum Snapshots {
                     }
                     last = stop
                     await pause(0.6)
+                    story.append("\(NSPasteboard(name: .drag).changeCount - picked) picked up, buttons \(NSEvent.pressedMouseButtons), pointer \(NSEvent.mouseLocation), open \(model.isExpanded), target \(model.isDropTarget)")
                     (sawOpen, sawAirDrop) = (sawOpen || model.isExpanded, model.isOverAirDrop && model.isDropTarget)
                 }
                 post(.leftMouseUp, last)
                 await pause(1.5)
+                print("Drag test: " + story.joined(separator: "\nDrag test: "))
                 print("Drag test: \(name), opened: \(sawOpen), over AirDrop: \(sawAirDrop), got: \(model.dropped.map(\.lastPathComponent)), new tiles: \(model.clipboard.history.clips.count - count)")
                 fflush(stdout)
                 model.dropWasTried()

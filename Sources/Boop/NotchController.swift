@@ -92,7 +92,12 @@ final class NotchController {
     private var swipe = PageSwipe()
     private let dragBoard = NSPasteboard(name: .drag)
     private var dragCountAtPress = 0
-    private var isDraggingFiles = false
+    private var isDraggingFiles = false {
+        didSet {
+            guard isDraggingFiles != oldValue else { return }
+            if isDraggingFiles { OwnSpace.release(panel) } else { OwnSpace.hold(panel) }
+        }
+    }
     private var leaveTimer: Timer?
     private var pendingOpen: Task<Void, Never>?
 

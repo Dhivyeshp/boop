@@ -149,7 +149,7 @@ jobs:
       - name: A file is dragged from the tour to the notch
         run: |
           BOOP_DRAG=1 .build/debug/Boop > drag.log 2>&1 & demo=$!
-          for _ in $(seq 50); do grep -q "Drag test: done" drag.log && break; sleep 0.5; [ -f build/snapshots/drag.png ] || ! grep -q "left" drag.log || screencapture -x build/snapshots/drag.png; done
+          for _ in $(seq 90); do grep -q "Drag test: done" drag.log && break; sleep 0.5; [ -f build/snapshots/drag.png ] || ! grep -q "left" drag.log || screencapture -x build/snapshots/drag.png; done
           kill $demo; cat drag.log
           grep -qF 'Drag test: left, opened: true, over AirDrop: false, got: ["Hello from Boop.txt"], new tiles: 1' drag.log
           grep -qF 'Drag test: right, opened: true, over AirDrop: true, got: ["Hello from Boop.txt"]' drag.log
