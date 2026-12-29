@@ -20,8 +20,12 @@ public enum Activity: Equatable, Sendable {
     case songTitle(String)
     /// A file on its way to the Downloads folder, with how much has arrived.
     case download(name: String, size: String)
+    /// A command that is running.
+    case task(name: String, start: Date)
     /// Any short message with a symbol: gone offline, time for a break, something from a script.
     case notice(symbol: String, text: String)
+    /// Boop itself has something to say.
+    case says(String)
 
     /// Space needed on each side of the notch.
     public var wingWidth: CGFloat {
@@ -29,10 +33,10 @@ public enum Activity: Equatable, Sendable {
         case .none: return 0
         case .music, .face: return 38
         case let .charging(_, detail): return detail == nil ? 58 : 140
-        case .lowBattery, .timer, .timerDone, .event: return 58
+        case .lowBattery, .timer, .timerDone, .event, .task: return 58
         case .volume, .brightness: return 84
         case .headphones: return 110
-        case let .songTitle(text), let .notice(_, text): return Self.width(for: text)
+        case let .songTitle(text), let .notice(_, text), let .says(text): return Self.width(for: text)
         case .download: return 96
         }
     }
@@ -93,6 +97,7 @@ public struct ActivityArbiter: Sendable {
     public var isQuiet = false
     public var eventStart: Date?
     public var download: Activity?
+    public var task: Activity?
     private var transient: Activity?
     private var expires = Date.distantPast
 
@@ -109,6 +114,7 @@ public struct ActivityArbiter: Sendable {
         if hasTimer { return .timer }
         if let eventStart, HeadsUp.isDue(for: eventStart, at: now) { return .event }
         if isQuiet { return .none }
+        if let task { return task }
         if let download { return download }
         if isMusicPlaying { return .music }
         return hasFace ? .face : .none

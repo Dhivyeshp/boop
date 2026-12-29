@@ -14,21 +14,29 @@ open "boop://show?text=Build+done"
 
 Spaces are written as `+` or `%20`.
 
-## When a long command is done
+## Builds and other long commands
 
-Put this in `~/.zshrc`, then write `boop` in front of a command:
+Paste this into Terminal once:
 
 ```bash
+cat >> ~/.zshrc <<'BOOP'
 boop() {
+  local name=$(printf %.40s "$*" | xxd -p | tr -d '\n') result
+  pgrep -xq Boop && open -g "boop://start?shell=$$&name=$name"
   "$@"
-  local result=$?
-  if [ $result -eq 0 ]; then
-    open -g "boop://show?text=Done&symbol=checkmark.circle.fill"
-  else
-    open -g "boop://show?text=That+failed&symbol=xmark.octagon.fill&seconds=8"
-  fi
+  result=$?
+  pgrep -xq Boop && open -g "boop://finish?shell=$$&code=$result"
   return $result
 }
+BOOP
+source ~/.zshrc
 ```
 
-In quiet mode these messages don't show.
+Then write `boop` in front of a command, as in `boop npm run build`. The notch counts along while it runs, and says how it went.
+
+## Claude Code
+
+Boop's settings have a switch for this, under Alerts. It adds three hooks to `~/.claude/settings.json`, which open `boop://claude?did=finish`,
+`did=ask` or `did=approve`. Switching it off takes them out again. Before changing the file, Boop saves a copy next to it as `settings.before-boop.json`.
+
+In quiet mode none of this shows.

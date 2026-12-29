@@ -35,6 +35,7 @@ public struct Feelings: Sendable {
     private var proudUntil = Date.distantPast
     private var tickledUntil = Date.distantPast
     private var recentBoops: [Date] = []
+    private var perkedUntil = Date.distantPast
     /// A file is being dragged nearby.
     public var isOffered = false
 
@@ -62,10 +63,16 @@ public struct Feelings: Sendable {
         proudUntil = now.addingTimeInterval(6)
     }
 
+    /// There is something to look at.
+    public mutating func perkUp(now: Date, for seconds: TimeInterval) {
+        lastStir = now
+        perkedUntil = now.addingTimeInterval(seconds)
+    }
+
     public func mood(at now: Date) -> Mood {
         if now < tickledUntil { return .tickled }
         if now < boopedUntil { return .booped }
-        if isOffered { return .excited }
+        if isOffered || now < perkedUntil { return .excited }
         if now < proudUntil { return .proud }
         if isMusicPlaying { return .grooving }
         if now.timeIntervalSince(lastStir) >= Self.sleepsAfter { return .asleep }
