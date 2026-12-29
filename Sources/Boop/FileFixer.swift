@@ -135,7 +135,10 @@ enum FileFixer {
         guard let first = files.first else { return nil }
         let file = folder.appendingPathComponent(files.count > 1 ? "\(files.count) files.zip" : FileFix.name(for: first, ending: "zip"))
         if files.count == 1 {
-            guard await Shell.run("/usr/bin/ditto", ["-c", "-k"] + plain + ["--keepParent", first.path, file.path]) != nil else { return nil }
+            // A folder goes in as a folder. For a file, the same option would add the folder it is in.
+            var isFolder: ObjCBool = false
+            FileManager.default.fileExists(atPath: first.path, isDirectory: &isFolder)
+            guard await Shell.run("/usr/bin/ditto", ["-c", "-k"] + plain + (isFolder.boolValue ? ["--keepParent"] : []) + [first.path, file.path]) != nil else { return nil }
             return Result(files: [file], words: "Zipped")
         }
         // Gathered in one folder first. On the same disk that takes no space.

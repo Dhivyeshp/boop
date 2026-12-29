@@ -105,11 +105,11 @@ jobs:
           grep -qxF "Camera test: without a camera on false, problem No camera found" camera.log
       - name: Files are shrunk, converted and zipped
         run: |
-          mkdir -p /tmp/files /tmp/out
+          mkdir -p /tmp/files
           sips -s format png -Z 2400 "$(ls /System/Library/Desktop\ Pictures/*.heic | head -1)" --out /tmp/files/photo.png > /dev/null
           sips -s format heic /tmp/files/photo.png --out /tmp/files/phone.heic > /dev/null
           sips -s format jpeg /tmp/files/photo.png --out /tmp/files/upright.jpg > /dev/null
-          echo "Hello" > /tmp/files/words.txt
+          echo "Hello" > /tmp/files/words.txt; mkdir /tmp/files/trip; echo "Pack" > /tmp/files/trip/plan.txt
           screencapture -x -V 3 /tmp/files/film.mov
           ls -l /tmp/files
           BOOP_FILES=/tmp/files .build/debug/Boop --demo clips > files.log & demo=$!
@@ -122,10 +122,11 @@ jobs:
           file "$(made phone.heic jpg)" | tee /dev/stderr | grep -q "JPEG image"
           file "$(made photo.png pdf)" | tee /dev/stderr | grep -q "PDF document"
           file "$(made photo.png shrink)" "$(made film.mov zip)"
-          unzip -l "$(made words.txt zip)" | grep -q words.txt
-          unzip -Z1 "$(made "film.mov + 4" zip)" | sort | tee /dev/stderr > inside.txt
-          ls /tmp/files | sort | diff - inside.txt # those and no hidden extras
-          unzip -p "$(made words.txt zip)" words.txt | grep -qx Hello
+          # Unpacked again, everything is as it was, with no hidden extras.
+          unpack() { rm -rf /tmp/out; mkdir /tmp/out; unzip -q "$(made "$1" zip)" -d /tmp/out; ls -AR /tmp/out; }
+          unpack words.txt; [ "$(ls -A /tmp/out)" = words.txt ]; cmp /tmp/files/words.txt /tmp/out/words.txt
+          unpack trip; [ "$(ls -A /tmp/out)" = trip ]; diff -r /tmp/files/trip /tmp/out/trip
+          unpack "film.mov + 5"; diff -r /tmp/files /tmp/out
           [ "$(stat -f %z "$(made photo.png shrink)")" -lt "$(stat -f %z /tmp/files/photo.png)" ]
           kill $demo
       - name: Claude Code's settings survive being changed
